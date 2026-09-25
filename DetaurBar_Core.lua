@@ -764,3 +764,39 @@ SlashCmdList["DETAURFIXHERBS"] = function(msg)
 end
 
 -- REMOVED: /detaurfixherbs (was dangerous — deleted records instead of fixing them)
+
+-- ============================================
+--  GLOBAL ITEM TOOLTIP — latest AH price + Min/Max thresholds
+--  Appended to every item tooltip (bags, AH, chat, character, addon lists).
+--  The threshold line is only added when the tracked item actually has a
+--  Min (threshold) or Max (thresholdHigh) value set.
+-- ============================================
+local function AppendPriceInfoToTooltip(tooltip)
+    if not DetaurBarDB or not DetaurBar.UI then return end
+    local _, link = tooltip:GetItem()
+    if not link then return end
+    local itemId = tonumber(link:match("item:(%d+)"))
+    if not itemId then return end
+
+    local latest = DetaurBar.UI.GetLatestPrice and DetaurBar.UI.GetLatestPrice(itemId)
+    local tracked = DetaurBar.UI.GetItemThresholds and DetaurBar.UI.GetItemThresholds(itemId)
+    local thrText = tracked and DetaurBar.UI.BuildThresholdLine and DetaurBar.UI.BuildThresholdLine(tracked)
+
+    if (latest and latest > 0) or thrText then
+        tooltip:AddLine(" ")
+        if latest and latest > 0 then
+            tooltip:AddDoubleLine("AH price:", DetaurBar.UI.FormatPriceCompact(latest), 0.85, 0.85, 0.85, 1.0, 0.82, 0.0)
+        end
+        if thrText then
+            tooltip:AddLine(thrText)
+        end
+        tooltip:Show()
+    end
+end
+
+for _, tooltipName in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
+    local tt = _G[tooltipName]
+    if tt then
+        tt:HookScript("OnTooltipSetItem", AppendPriceInfoToTooltip)
+    end
+end

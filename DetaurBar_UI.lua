@@ -1839,24 +1839,9 @@ function DetaurBar.UI.RefreshTasks()
         end
     end
     local items = DetaurBar.Data.GetItems(category)
-    -- Recipes sub-tab: pull from recipe DB, with expanded reagent rows
+    -- Recipes sub-tab: pull from recipe DB (ingredients render inside each recipe row)
     if category == "price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
-        local allRecipes = DetaurBar.Data.GetItems("recipes")
-        local expandedList = {}
-        for _, recipe in ipairs(allRecipes) do
-            table.insert(expandedList, recipe)
-            if DetaurBar.UI.expandedRecipeId == recipe.id then
-                local reagents = recipe.reagents
-                if reagents and #reagents > 0 then
-                    for _, reagent in ipairs(reagents) do
-                        table.insert(expandedList, { isReagent = true, recipeId = recipe.id, reagent = reagent })
-                    end
-                else
-                    table.insert(expandedList, { isReagent = true, recipeId = recipe.id, reagent = { name = "(no reagents captured)", count = nil, icon = nil } })
-                end
-            end
-        end
-        items = expandedList
+        items = DetaurBar.Data.GetItems("recipes")
     end
     -- Filter price items by selected list (Chart or List sub-tab)
     if category == "price" and not DetaurBar.UI.IsNewsView() and DetaurBar.UI.activePriceItemSubTab ~= "Bank" and DetaurBar.UI.activePriceItemSubTab ~= "Recipes" and DetaurBar.UI.activePriceListName then
@@ -1945,7 +1930,10 @@ function DetaurBar.UI.RefreshTasks()
         row.reagentItemId = nil
         row.reagentName = nil
         row.thresholdText:Hide()
+        row.recipeRowHeight = nil
+        row.itemIcon:SetSize(18, 18)
         row.itemIcon:SetPoint("LEFT", row, "LEFT", 6, 0)
+        DetaurBar.UI.ResetRecipeElements(row)
         
         -- Clear prior points to allow layout realignment
         row.titleText:ClearAllPoints()
@@ -2004,85 +1992,83 @@ function DetaurBar.UI.RefreshTasks()
             row.listCopyBtn:Hide()
 
             if DetaurBar.UI.activePriceItemSubTab == "Recipes" then
-                -- Recipes subtab: recipe row (icon + name) + expandable reagent sub-rows
+                -- Recipe block: header (big icon + name + Min/Max thresholds + current price)
+                -- + optional framed ingredient box when expanded
                 row.swapBtn:Hide()
+                row.deleteBtn:Hide()
+                row.titleText:SetFont("Fonts\\FRIZQT___CYR.ttf", 12, "OUTLINE")
 
-                if item.isReagent then
-                    -- Reagent sub-row: icon + "countx name", click to link to chat
-                    row.deleteBtn:Hide()
-                    local reagent = item.reagent
-                    local reagentId = reagent.itemId
-                    if not reagentId and reagent.name then
-                        reagentId = DetaurBar.UI.GetItemIdFromText(reagent.name)
-                    end
-                    local icon = reagent.icon
-                    if reagentId then
-                        local offlineIcon = DetaurBar.Data.GetItemTexture(reagentId)
-                        if offlineIcon then icon = offlineIcon end
-                    end
-                    if icon then
-                        row.itemIcon:SetPoint("LEFT", row, "LEFT", 26, 0)
-                        row.itemIcon:SetTexture(icon)
-                        row.itemIcon:Show()
-                        row.titleText:SetPoint("LEFT", row.itemIcon, "RIGHT", 6, 0)
-                    else
-                        row.itemIcon:Hide()
-                        row.titleText:SetPoint("LEFT", row, "LEFT", 26, 0)
-                    end
-                    local thrText = DetaurBar.UI.GetItemThresholdText(reagentId)
-                    if thrText then
-                        row.thresholdText:SetText(thrText)
-                        row.thresholdText:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-                        row.thresholdText:Show()
-                        row.titleText:SetPoint("RIGHT", row.thresholdText, "LEFT", -4, 0)
-                    else
-                        row.thresholdText:Hide()
-                        row.titleText:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-                    end
-                    row.titleText:SetText((reagent.count and reagent.count .. "x " or "") .. (reagent.name or "?"))
-                    row.titleText:SetTextColor(0.85, 0.85, 0.85, 1.0)
-                    row.isReagentRow = true
-                    row.reagentItemId = reagentId
-                    row.reagentName = reagent.name
-                else
-                    -- Recipe row: offline-resolved icon + name, click to expand/collapse reagents
-                    row.deleteBtn:Show()
-                    local recipe = item
-                    local recipeId = recipe.itemId
-                    if not recipeId and recipe.name then
-                        recipeId = DetaurBar.UI.GetItemIdFromText(recipe.name)
-                    end
-                    local icon = recipe.icon
-                    if recipeId then
-                        local offlineIcon = DetaurBar.Data.GetItemTexture(recipeId)
-                        if offlineIcon then icon = offlineIcon end
-                        if not recipe.itemId then
-                            recipe.itemId = recipeId
-                            recipe.icon = icon or recipe.icon
-                        end
-                    end
-                    if icon then
-                        row.itemIcon:SetPoint("LEFT", row, "LEFT", 6, 0)
-                        row.itemIcon:SetTexture(icon)
-                        row.itemIcon:Show()
-                        row.titleText:SetPoint("LEFT", row.itemIcon, "RIGHT", 8, 0)
-                    else
-                        row.itemIcon:Hide()
-                        row.titleText:SetPoint("LEFT", row, "LEFT", 8, 0)
-                    end
-                    local thrText = DetaurBar.UI.GetItemThresholdText(recipeId)
-                    if thrText then
-                        row.thresholdText:SetText(thrText)
-                        row.thresholdText:SetPoint("RIGHT", row.deleteBtn, "LEFT", -4, 0)
-                        row.thresholdText:Show()
-                        row.titleText:SetPoint("RIGHT", row.thresholdText, "LEFT", -4, 0)
-                    else
-                        row.thresholdText:Hide()
-                        row.titleText:SetPoint("RIGHT", row.deleteBtn, "LEFT", -8, 0)
-                    end
-                    row.titleText:SetText(recipe.name or "Unknown recipe")
-                    row.titleText:SetTextColor(1.0, 1.0, 1.0, 1.0)
+                local recipe = item
+                local recipeId = recipe.itemId
+                if not recipeId and recipe.name then
+                    recipeId = DetaurBar.UI.GetItemIdFromText(recipe.name)
                 end
+                local icon = recipe.icon
+                if recipeId then
+                    local offlineIcon = DetaurBar.Data.GetItemTexture(recipeId)
+                    if offlineIcon then icon = offlineIcon end
+                    if not recipe.itemId then
+                        recipe.itemId = recipeId
+                        recipe.icon = icon or recipe.icon
+                    end
+                end
+
+                row.itemIcon:SetSize(30, 30)
+                if icon then
+                    row.itemIcon:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -7)
+                    row.itemIcon:SetTexture(icon)
+                    row.itemIcon:Show()
+                else
+                    row.itemIcon:Hide()
+                end
+
+                local e = DetaurBar.UI.EnsureRecipeElements(row)
+                e.deleteBtn.recipeId = recipe.id
+                e.deleteBtn:Show()
+
+                row.titleText:ClearAllPoints()
+                row.titleText:SetPoint("TOPLEFT", row, "TOPLEFT", 52, -10)
+                row.titleText:SetPoint("TOPRIGHT", row, "TOPRIGHT", -96, -10)
+                row.titleText:SetText(recipe.name or "Unknown recipe")
+                row.titleText:SetTextColor(1.0, 1.0, 1.0, 1.0)
+
+                local tracked = recipeId and DetaurBar.UI.GetItemThresholds(recipeId)
+                local subStr = DetaurBar.UI.BuildThresholdLine(tracked)
+                if subStr then
+                    e.subText:ClearAllPoints()
+                    e.subText:SetPoint("TOPLEFT", row.titleText, "BOTTOMLEFT", 0, -1)
+                    e.subText:SetPoint("TOPRIGHT", row.titleText, "BOTTOMRIGHT", 0, -1)
+                    e.subText:SetText(subStr)
+                    e.subText:Show()
+                else
+                    e.subText:Hide()
+                end
+
+                local latest = recipeId and DetaurBar.UI.GetLatestPrice(recipeId)
+                if latest and latest > 0 then
+                    e.priceText:ClearAllPoints()
+                    e.priceText:SetPoint("TOPRIGHT", row, "TOPRIGHT", -30, -22)
+                    e.priceText:SetText(DetaurBar.UI.FormatPriceCompact(latest))
+                    e.priceText:SetTextColor(1.0, 0.82, 0.0, 1.0)
+                    e.priceText:Show()
+                    e.noDataIcon:Hide()
+                else
+                    e.priceText:Hide()
+                    e.noDataIcon:ClearAllPoints()
+                    e.noDataIcon:SetPoint("TOPRIGHT", row, "TOPRIGHT", -30, -22)
+                    e.noDataIcon:Show()
+                end
+
+                local expanded = DetaurBar.UI.expandedRecipeId == recipe.id
+                local reagents = recipe.reagents
+                local boxH = 0
+                if expanded and reagents and #reagents > 0 then
+                    boxH = 36 + #reagents * 34
+                    DetaurBar.UI.RenderRecipeBox(row, e, reagents, width, boxH)
+                else
+                    DetaurBar.UI.ResetRecipeBox(e)
+                end
+                row.recipeRowHeight = 44 + boxH
 
             else
                 -- News subtab: simple display with current price
@@ -2359,10 +2345,16 @@ function DetaurBar.UI.RefreshTasks()
         end
         
         -- Apply width constraints and calculate dynamic row height based on text wrapping
-        row.titleText:SetWidth(textWidth)
-        local textHeight = row.titleText:GetStringHeight()
-        local minRowHeight = (category == "price" and 22 or 28)
-        local currentRowHeight = (category == "price" and math.max(minRowHeight, textHeight + 6) or math.max(minRowHeight, textHeight + 10))
+        local currentRowHeight
+        if category == "price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
+            -- Recipe blocks use their own explicit height (header + optional ingredient box)
+            currentRowHeight = row.recipeRowHeight or 44
+        else
+            row.titleText:SetWidth(textWidth)
+            local textHeight = row.titleText:GetStringHeight()
+            local minRowHeight = (category == "price" and 22 or 28)
+            currentRowHeight = (category == "price" and math.max(minRowHeight, textHeight + 6) or math.max(minRowHeight, textHeight + 10))
+        end
 
         row.graphFrame:Hide()
         row:SetHeight(currentRowHeight)

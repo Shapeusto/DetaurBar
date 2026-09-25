@@ -4,7 +4,7 @@
 DetaurBar.UI.priceItemSubTabs = {}
 DetaurBar.UI.priceItemSubTabNames = { "Chart", "List", "Bank", "Recipes" }
 DetaurBar.UI.activePriceItemSubTab = "Chart"
-DetaurBar.UI.newsViewActive = false
+DetaurBar.UI.newsViewActive = true
 DetaurBar.UI.expandedPriceItemId = nil
 DetaurBar.UI.selectedPriceItemId = nil
 DetaurBar.UI.activePriceListName = "Default"
@@ -179,6 +179,14 @@ function DetaurBar.UI.newsViewToggle:UpdateVisualState()
         self:SetBackdropColor(0, 0, 0, 0.55)
         self:SetBackdropBorderColor(0.35, 0.35, 0.35, 0.9)
     end
+    -- Order mode toggle is only meaningful in the chart view, hide it in news view
+    if DetaurBar.UI.chartOrderToggle then
+        if on then
+            DetaurBar.UI.chartOrderToggle:Hide()
+        else
+            DetaurBar.UI.chartOrderToggle:Show()
+        end
+    end
 end
 DetaurBar.UI.newsViewToggle:SetScript("OnClick", function()
     DetaurBar.UI.newsViewActive = not DetaurBar.UI.newsViewActive
@@ -195,6 +203,7 @@ DetaurBar.UI.chartOrderToggle = CreateChartToolbarToggle(
     "Switch between threshold mode and reorder mode (up/down arrows).",
     "chartOrderMode"
 )
+DetaurBar.UI.newsViewToggle:UpdateVisualState()
 
 -- [PRICE/CHART LIST DROPDOWN] right side of toolbar.
 -- This is the single list filter: it filters the item list in Chart view AND
