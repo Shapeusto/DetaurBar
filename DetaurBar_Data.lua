@@ -85,6 +85,15 @@ function DetaurBar.Data.InitializeDB()
     if not DetaurBarDB.recipes then
         DetaurBarDB.recipes = {}
     end
+    if not DetaurBarDB.people then
+        DetaurBarDB.people = { guildSeen = {}, enemies = {} }
+    end
+    if not DetaurBarDB.people.guildSeen then
+        DetaurBarDB.people.guildSeen = {}
+    end
+    if not DetaurBarDB.people.enemies then
+        DetaurBarDB.people.enemies = {}
+    end
     -- [MIGRATION 2026-07-06] Convert old array-format price to faction-based format
     -- Old: DetaurBarDB.price = { {title=...}, {title=...}, ["Horde"]={} }
     -- New: DetaurBarDB.price = { ["Horde"] = { {title=...}, {title=...} } }
@@ -289,7 +298,7 @@ function DetaurBar.Data.InitializeDB()
         DetaurBarDB.settings.raidReadyCheckAlertSound = "RaidWarning"
     end
     if not DetaurBarDB.settings.mainTabsVisible then
-        DetaurBarDB.settings.mainTabsVisible = { ["Notes"] = true, ["Loot"] = true, ["Price"] = true, ["Settings"] = true }
+        DetaurBarDB.settings.mainTabsVisible = { ["Notes"] = true, ["Loot"] = true, ["Price"] = true, ["People"] = true, ["Settings"] = true }
     end
     if not DetaurBarDB.settings.lootSubTabsVisible then
         DetaurBarDB.settings.lootSubTabsVisible = { ["Add"] = true, ["Delete"] = true }
@@ -544,8 +553,68 @@ function DetaurBar.Data.GetItems(category)
         return DetaurBarDB.price[faction]
     elseif category == "recipes" then
         return DetaurBarDB.recipes
+    elseif category == "people_guild" then
+        return DetaurBar.Data.GetGuildMembers()
+    elseif category == "people_enemies" then
+        return DetaurBarDB.people.enemies
     end
     return {}
+end
+
+function DetaurBar.Data.GetGuildMembers()
+    DetaurBar.Data.InitializeDB()
+    local list = {}
+    if not IsInGuild() then
+        return list
+    end
+    local numMembers = GetNumGuildMembers()
+    if not numMembers or numMembers == 0 then
+        return list
+    end
+
+    local seen = DetaurBarDB.people.guildSeen
+    local now = time()
+    local current = {}
+    for i = 1, numMembers do
+        local name, rank, rankIndex, level, class, zone, note, officernote, online, status, classFileName = GetGuildRosterInfo(i)
+        if name then
+            local shortName = name:match("^([^-]+)") or name
+            current[shortName] = true
+            if not seen[shortName] then
+                seen[shortName] = now
+            end
+            local firstSeen = seen[shortName]
+            local days = math.max(0, math.floor((now - firstSeen) / 86400))
+            table.insert(list, {
+                id = shortName,
+                name = shortName,
+                title = shortName,
+                rank = rank,
+                rankIndex = rankIndex,
+                level = level,
+                class = class,
+                classFileName = classFileName,
+                zone = zone,
+                online = online,
+                firstSeen = firstSeen,
+                days = days,
+            })
+        end
+    end
+
+    for memberName in pairs(seen) do
+        if not current[memberName] then
+            seen[memberName] = nil
+        end
+    end
+
+    table.sort(list, function(a, b)
+        if a.firstSeen ~= b.firstSeen then
+            return a.firstSeen < b.firstSeen
+        end
+        return a.name < b.name
+    end)
+    return list
 end
 
 function DetaurBar.Data.AddItem(category, title, subCategory)

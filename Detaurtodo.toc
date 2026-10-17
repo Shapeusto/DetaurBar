@@ -10,6 +10,7 @@ DetaurBar_UI_Graph.lua
 DetaurBar_UI.lua
 DetaurBar_UI_Notes.lua
 DetaurBar_UI_Loot.lua
+DetaurBar_UI_People.lua
 DetaurBar_UI_Price.lua
 DetaurBar_UI_Recipes.lua
 DetaurBar_UI_Settings.lua

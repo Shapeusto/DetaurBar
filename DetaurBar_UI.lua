@@ -157,6 +157,7 @@ local function RebuildSettingsMenuCheckboxes()
             { key = "Notes", label = "Note" },
             { key = "Loot", label = "Loot" },
             { key = "Price", label = "Price" },
+            { key = "People", label = "People" },
             { key = "Settings", label = "Alert" },
         }
         for idx, entry in ipairs(mainKeys) do
@@ -564,7 +565,7 @@ end
 
 -- [STATE] Tab names, active tab
 local tabs = {}
-local tabNames = { "Notes", "Loot", "Price", "Settings" }
+local tabNames = { "Notes", "Loot", "Price", "People", "Settings" }
 local activeTab = "Notes"
 
 local function SetTabButtonsActive(active)
@@ -804,7 +805,7 @@ for i, name in ipairs(tabNames) do
     local tab = CreateFrame("Button", "DetaurBarTab_" .. name, frame, "UIPanelButtonTemplate")
     tab:SetHeight(22)
     tab.tabName = name
-    local displayName = ({ Notes = "Note", Loot = "Loot", Price = "Price", Settings = "Alert" })[name] or name
+    local displayName = ({ Notes = "Note", Loot = "Loot", Price = "Price", People = "People", Settings = "Alert" })[name] or name
     tab:SetText(displayName)
     
     tab:SetScript("OnClick", function()
@@ -897,6 +898,10 @@ function DetaurBar.UI.UpdateTabAnchors()
         end
     end
 
+    if DetaurBar.UI.LayoutPeopleSubTabs then
+        DetaurBar.UI.LayoutPeopleSubTabs()
+    end
+
     if DetaurBar.UI.alertSubTabBar then
         DetaurBar.UI.alertSubTabBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -60)
         DetaurBar.UI.alertSubTabBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -60)
@@ -927,6 +932,7 @@ function DetaurBar.UI.UpdateContentAnchors()
         if DetaurBar.UI.notesTabLeftArrow then DetaurBar.UI.notesTabLeftArrow:Hide() end
         if DetaurBar.UI.notesTabRightArrow then DetaurBar.UI.notesTabRightArrow:Hide() end
         for _, subTab in ipairs(DetaurBar.UI.lootSubTabs) do subTab:Hide() end
+        for _, subTab in ipairs(DetaurBar.UI.peopleSubTabs or {}) do subTab:Hide() end
         for _, subTab in ipairs(DetaurBar.UI.priceItemSubTabs) do subTab:Hide() end
         if DetaurBar.UI.priceGraphPanel then DetaurBar.UI.priceGraphPanel:Hide() end
         if DetaurBar.UI.priceSubTabBar then DetaurBar.UI.priceSubTabBar:Hide() end
@@ -991,7 +997,7 @@ function DetaurBar.UI.UpdateContentAnchors()
         scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -150)
     elseif activeTab == "Price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
         scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -122)
-    elseif activeTab == "Notes" or activeTab == "Price" then
+    elseif activeTab == "Notes" or activeTab == "Price" or activeTab == "People" then
         scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -88)
     elseif activeTab == "Loot" and DetaurBar.UI.activeLootSubTab == "Delete" then
         scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -114)
@@ -1117,7 +1123,11 @@ function DetaurBar.UI.UpdateContentAnchors()
         if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
         if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
     else
-        scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, 50)
+        local peopleBottom = 50
+        if activeTab == "People" and DetaurBar.UI.activePeopleSubTab == "Guild" then
+            peopleBottom = 36
+        end
+        scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, peopleBottom)
         if DetaurBar.UI.priceSubTabBar then DetaurBar.UI.priceSubTabBar:Hide() end
         if DetaurBar.UI.priceGraphPanel then DetaurBar.UI.priceGraphPanel:Hide() end
         if DetaurBar.UI.priceThresholdRow then DetaurBar.UI.priceThresholdRow:Hide() end
@@ -1559,6 +1569,44 @@ local function CreateRowFrame(index)
                     GameTooltip:Show()
                 end
             end
+        elseif row.itemCategory == "people_guild" then
+            local data = row.peopleData
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine(data and data.name or "Guild member", 1.0, 1.0, 1.0)
+            if data then
+                if data.rank then
+                    GameTooltip:AddLine("Rank: " .. data.rank, 0.7, 0.7, 0.7)
+                end
+                if data.online then
+                    GameTooltip:AddLine("Online", 0.4, 1.0, 0.4)
+                else
+                    GameTooltip:AddLine("Offline", 0.6, 0.6, 0.6)
+                end
+                local dayLabel
+                if data.days <= 0 then
+                    dayLabel = "< 1 day"
+                elseif data.days == 1 then
+                    dayLabel = "1 day"
+                else
+                    dayLabel = data.days .. " days"
+                end
+                GameTooltip:AddLine("In guild: " .. dayLabel, 1.0, 0.82, 0.0)
+                GameTooltip:AddLine("Tracking since " .. date("%d/%m/%Y", data.firstSeen), 0.5, 0.5, 0.5)
+            end
+            GameTooltip:Show()
+        elseif row.itemCategory == "people_enemies" then
+            local data = row.peopleData
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine(data and data.title or "Enemy player", 1.0, 0.4, 0.4)
+            if data and data.note and data.note ~= "" then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(data.note, 0.9, 0.9, 0.9, true)
+            end
+            GameTooltip:AddLine("Click the note icon to edit the note.", 0.5, 0.5, 0.5)
+            GameTooltip:AddLine("Click X to remove from the list.", 0.5, 0.5, 0.5)
+            GameTooltip:Show()
         elseif row.itemCategory and row.itemCategory:find("^tasks_") then
             local note = DetaurBar.Data.GetItemById(row.itemCategory, self.itemId)
             if note and note.title then
@@ -1598,6 +1646,12 @@ local function CreateRowFrame(index)
     
     deleteBtn:SetScript("OnClick", function(self)
         if row.itemId and row.itemCategory then
+            if row.itemCategory == "people_enemies" then
+                local enemy = DetaurBar.Data.GetItemById("people_enemies", row.itemId)
+                DetaurBar.UI.pendingDeleteEnemyId = row.itemId
+                StaticPopup_Show("DETAURBAR_DELETE_ENEMY", enemy and enemy.title or "this player")
+                return
+            end
             if row.itemCategory == "price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
                 DetaurBar.Data.DeleteRecipe(row.itemId)
                 if DetaurBar.UI.expandedRecipeId == row.itemId then
@@ -1650,6 +1704,9 @@ local function CreateRowFrame(index)
         if row.itemCategory == "price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
             GameTooltip:AddLine("Delete Recipe", 1.0, 1.0, 1.0)
             GameTooltip:AddLine("Removes this recipe from the list.", 0.5, 0.5, 0.5)
+        elseif row.itemCategory == "people_enemies" then
+            GameTooltip:AddLine("Remove Player", 1.0, 1.0, 1.0)
+            GameTooltip:AddLine("Removes this name from the list.", 0.5, 0.5, 0.5)
         elseif row.itemCategory == "price" and DetaurBar.UI.IsNewsView() then
             GameTooltip:AddLine("Remove Alert", 1.0, 1.0, 1.0)
             GameTooltip:AddLine("Removes this item from the alert list", 0.5, 0.5, 0.5)
@@ -1783,6 +1840,10 @@ local function CreateRowFrame(index)
     end)
     
     copyBtn:SetScript("OnClick", function(self)
+        if row.itemId and row.itemCategory == "people_enemies" then
+            DetaurBar.UI.ShowEnemyNoteDialog(row.itemId)
+            return
+        end
         if row.itemId and row.itemCategory and row.itemCategory:find("notes_") then
             local note = DetaurBar.Data.GetItemById(row.itemCategory, row.itemId)
             if note and note.title then
@@ -1808,8 +1869,13 @@ local function CreateRowFrame(index)
     copyBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:ClearLines()
-        GameTooltip:AddLine("Copy Note Text", 1.0, 1.0, 1.0)
-        GameTooltip:AddLine("Click to copy note text (then Ctrl+C to clipboard).", 0.5, 0.5, 0.5)
+        if row.itemCategory == "people_enemies" then
+            GameTooltip:AddLine("Edit Note", 1.0, 1.0, 1.0)
+            GameTooltip:AddLine("Add or edit a note for this player.", 0.5, 0.5, 0.5)
+        else
+            GameTooltip:AddLine("Copy Note Text", 1.0, 1.0, 1.0)
+            GameTooltip:AddLine("Click to copy note text (then Ctrl+C to clipboard).", 0.5, 0.5, 0.5)
+        end
         GameTooltip:Show()
     end)
     
@@ -1899,8 +1965,15 @@ function DetaurBar.UI.RefreshTasks()
         if DetaurBar.Core and DetaurBar.Core.UpdateAutoLootCVar then
             DetaurBar.Core.UpdateAutoLootCVar()
         end
+    elseif category == "people" then
+        category = "people_" .. (DetaurBar.UI.activePeopleSubTab or "Guild"):lower()
     end
     local items = DetaurBar.Data.GetItems(category)
+    if category == "people_guild" and #items == 0 then
+        items = { { isHeader = true, title = IsInGuild() and "No guild members" or "Not in a guild" } }
+    elseif category == "people_enemies" and #items == 0 then
+        items = { { isHeader = true, title = "No enemies added" } }
+    end
     -- Recipes sub-tab: pull from recipe DB (ingredients render inside each recipe row)
     if category == "price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
         items = DetaurBar.Data.GetItems("recipes")
@@ -1988,6 +2061,7 @@ function DetaurBar.UI.RefreshTasks()
         row.itemId = item.id
         row.itemCategory = category
         row.notifType = nil
+        row.peopleData = nil
         row.isReagentRow = false
         row.reagentItemId = nil
         row.reagentName = nil
@@ -2046,6 +2120,57 @@ function DetaurBar.UI.RefreshTasks()
                 row.titleText:SetTextColor(1.0, 1.0, 1.0, 1.0)
             end
             
+        elseif category == "people_guild" then
+            row.peopleData = item
+            row.checkbox:Hide()
+            row.itemIcon:Hide()
+            row.swapBtn:Hide()
+            row.copyBtn:Hide()
+            row.downBtn:Hide()
+            row.listCopyBtn:Hide()
+            row.deleteBtn:Hide()
+            row.titleText:SetFont("Fonts\\FRIZQT___CYR.ttf", 12, "OUTLINE")
+            textWidth = width - 20
+            row.titleText:SetPoint("LEFT", row, "LEFT", 8, 0)
+            row.titleText:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+            local dayLabel
+            if item.days <= 0 then
+                dayLabel = "< 1 day"
+            elseif item.days == 1 then
+                dayLabel = "1 day"
+            else
+                dayLabel = item.days .. " days"
+            end
+            row.titleText:SetText(item.name .. "  |cffffd700" .. dayLabel .. "|r")
+            if item.online then
+                row.titleText:SetTextColor(0.4, 1.0, 0.4, 1.0)
+            else
+                row.titleText:SetTextColor(0.7, 0.7, 0.7, 1.0)
+            end
+        elseif category == "people_enemies" then
+            row.peopleData = item
+            row.checkbox:Hide()
+            row.itemIcon:Hide()
+            row.swapBtn:Hide()
+            row.downBtn:Hide()
+            row.listCopyBtn:Hide()
+            row.deleteBtn:Show()
+            row.copyBtn:Show()
+            row.titleText:SetFont("Fonts\\FRIZQT___CYR.ttf", 12, "OUTLINE")
+            textWidth = width - 60
+            row.titleText:SetPoint("LEFT", row, "LEFT", 8, 0)
+            row.titleText:SetPoint("RIGHT", row.copyBtn, "LEFT", -8, 0)
+            local enemyName = item.title or item.name or "?"
+            local noteText = item.note
+            if noteText and noteText ~= "" then
+                if #noteText > 100 then
+                    noteText = noteText:sub(1, 100) .. "..."
+                end
+                row.titleText:SetText(enemyName .. "\n|cff9d9d9d" .. noteText .. "|r")
+            else
+                row.titleText:SetText(enemyName)
+            end
+            row.titleText:SetTextColor(1.0, 0.4, 0.4, 1.0)
         elseif category == "price" then
             row.titleText:SetFont("Fonts\\FRIZQT___CYR.ttf", 11, "OUTLINE")
             row.checkbox:Hide()
@@ -2540,6 +2665,12 @@ function DetaurBar.UI.UpdateInputPlaceholder()
         elseif DetaurBar.UI.activePriceItemSubTab == "List" then
             placeholderText:SetText("Add item to list...")
         end
+    elseif activeTab == "People" then
+        if DetaurBar.UI.activePeopleSubTab == "Enemies" then
+            placeholderText:SetText("Add player name...")
+        else
+            placeholderText:SetText("")
+        end
     elseif activeTab == "Settings" then
         placeholderText:SetText("")
     end
@@ -2572,6 +2703,7 @@ function DetaurBar.UI.SelectTab(tabName)
 
     if tabName == "Settings" then
         for _, subTab in ipairs(DetaurBar.UI.lootSubTabs) do subTab:Hide() end
+        for _, subTab in ipairs(DetaurBar.UI.peopleSubTabs or {}) do subTab:Hide() end
         for _, subTab in ipairs(DetaurBar.UI.priceItemSubTabs) do subTab:Hide() end
         if DetaurBar.UI.notesTabContainer then DetaurBar.UI.notesTabContainer:Hide() end
         if DetaurBar.UI.notesCatControls then DetaurBar.UI.notesCatControls:Hide() end
@@ -2714,6 +2846,14 @@ function DetaurBar.UI.SelectTab(tabName)
         if listBackground then listBackground:Show() end
     end
 
+    if tabName == "People" then
+        for _, subTab in ipairs(DetaurBar.UI.peopleSubTabs or {}) do subTab:Show() end
+        if DetaurBar.UI.LayoutPeopleSubTabs then DetaurBar.UI.LayoutPeopleSubTabs() end
+        DetaurBar.UI.SelectPeopleSubTab(DetaurBar.UI.activePeopleSubTab or "Guild")
+    else
+        for _, subTab in ipairs(DetaurBar.UI.peopleSubTabs or {}) do subTab:Hide() end
+    end
+
     DetaurBar.UI.UpdateContentAnchors()
     DetaurBar.UI.UpdateInputPlaceholder()
     DetaurBar.UI.RefreshTasks()
@@ -2737,6 +2877,19 @@ function DetaurBar.UI.AddNewItem()
             category = "tasks_" .. DetaurBar.UI.activeNotesSubTab:lower()
         elseif category == "loot" then
             category = "loot_" .. DetaurBar.UI.activeLootSubTab:lower()
+        elseif category == "people" then
+            if DetaurBar.UI.activePeopleSubTab ~= "Enemies" then
+                return
+            end
+            category = "people_enemies"
+            local existing = DetaurBar.Data.GetItems("people_enemies")
+            for _, enemy in ipairs(existing) do
+                if enemy.title and enemy.title:lower() == title:lower() then
+                    editBox:SetText("")
+                    editBox:ClearFocus()
+                    return
+                end
+            end
         end
 
         if category == "loot_add" or category == "loot_delete" or category == "sell" or category == "price" then
