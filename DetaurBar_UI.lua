@@ -103,7 +103,7 @@ end)
 DetaurBar.UI.settingsMenuPanel = nil
 DetaurBar.UI.settingsMenuPanelVisible = false
 DetaurBar.UI.settingsMenuActiveSubTab = "Loot"
-local smSettingsSubTabNames = { "Loot", "Alert", "Price", "Various" }
+local smSettingsSubTabNames = { "Main", "Loot", "Alert", "Price", "Various" }
 
 local function RebuildSettingsMenuCheckboxes()
     local panel = DetaurBar.UI.settingsMenuPanel
@@ -152,7 +152,44 @@ local function RebuildSettingsMenuCheckboxes()
         end
     end
 
-    if active == "Loot" then
+    if active == "Main" then
+        local mainKeys = {
+            { key = "Notes", label = "Note" },
+            { key = "Loot", label = "Loot" },
+            { key = "Price", label = "Price" },
+            { key = "Settings", label = "Alert" },
+        }
+        for idx, entry in ipairs(mainKeys) do
+            local cb = CreateFrame("CheckButton", nil, panel.content, "UICheckButtonTemplate")
+            cb:SetSize(20, 20)
+            cb:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 8, -8 - (idx - 1) * 30)
+            cb:SetChecked(settings.mainTabsVisible and settings.mainTabsVisible[entry.key] ~= false)
+            local keyCopy = entry.key
+            cb:SetScript("OnClick", function(self)
+                DetaurBar.Data.InitializeDB()
+                local newValue = self:GetChecked() and true or false
+                if not newValue then
+                    local anyVisible = false
+                    for _, other in ipairs(mainKeys) do
+                        if other.key ~= keyCopy and DetaurBarDB.settings.mainTabsVisible[other.key] ~= false then
+                            anyVisible = true
+                            break
+                        end
+                    end
+                    if not anyVisible then
+                        self:SetChecked(true)
+                        return
+                    end
+                end
+                DetaurBarDB.settings.mainTabsVisible[keyCopy] = newValue
+                DetaurBar.UI.UpdateTabAnchors()
+            end)
+            local lab = cb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            lab:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+            lab:SetText(entry.label)
+            lab:SetTextColor(1, 0.82, 0, 1)
+        end
+    elseif active == "Loot" then
         local lootKeys = { "Add", "Delete" }
         for idx, key in ipairs(lootKeys) do
             local cb = CreateFrame("CheckButton", nil, panel.content, "UICheckButtonTemplate")
@@ -779,17 +816,42 @@ end
 
 -- Sub-tab creation moved to DetaurBar_UI_Notes.lua, DetaurBar_UI_Loot.lua, DetaurBar_UI_Price.lua
 
+function DetaurBar.UI.GetVisibleMainTabs()
+    local settings = DetaurBar.UI.GetSettingsDB()
+    local visible = {}
+    for _, tab in ipairs(tabs) do
+        if not settings.mainTabsVisible or settings.mainTabsVisible[tab.tabName] ~= false then
+            table.insert(visible, tab)
+        end
+    end
+    return visible
+end
+
+function DetaurBar.UI.GetFirstVisibleMainTab()
+    local visible = DetaurBar.UI.GetVisibleMainTabs()
+    return visible[1] and visible[1].tabName or nil
+end
+
 -- [LAYOUT] UpdateTabAnchors — positions main tabs, all sub-tabs to fit frame width
 function DetaurBar.UI.UpdateTabAnchors()
     local totalWidth = frame:GetWidth() - 28 -- Padding to fit inside thick borders
-    local tabWidth = totalWidth / math.max(1, #tabs) -- Split evenly among main tabs
-    for i, tab in ipairs(tabs) do
+    local settings = DetaurBar.UI.GetSettingsDB()
+    local visibleTabs = DetaurBar.UI.GetVisibleMainTabs()
+    for _, tab in ipairs(tabs) do
+        if settings.mainTabsVisible and settings.mainTabsVisible[tab.tabName] == false then
+            tab:Hide()
+        else
+            tab:Show()
+        end
+    end
+    local tabWidth = totalWidth / math.max(1, #visibleTabs) -- Split evenly among visible main tabs
+    for i, tab in ipairs(visibleTabs) do
         tab:SetWidth(tabWidth)
         tab:ClearAllPoints()
         if i == 1 then
             tab:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -30)
         else
-            tab:SetPoint("LEFT", tabs[i-1], "RIGHT", 0, 0)
+            tab:SetPoint("LEFT", visibleTabs[i-1], "RIGHT", 0, 0)
         end
     end
     
@@ -2491,6 +2553,12 @@ end
 
 -- [TAB SWITCH] DetaurBar.UI.SelectTab — switches top-level tab, shows/hides sub-tab bars and panels
 function DetaurBar.UI.SelectTab(tabName)
+    local settings = DetaurBar.UI.GetSettingsDB()
+    if settings.mainTabsVisible and settings.mainTabsVisible[tabName] == false then
+        local firstVisible = DetaurBar.UI.GetFirstVisibleMainTab()
+        if not firstVisible then return end
+        tabName = firstVisible
+    end
     if DetaurBar.UI.settingsMenuPanel then DetaurBar.UI.settingsMenuPanel:Hide() end
     DetaurBar.UI.settingsMenuPanelVisible = false
     activeTab = tabName

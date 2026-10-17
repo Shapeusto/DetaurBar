@@ -288,6 +288,9 @@ function DetaurBar.Data.InitializeDB()
     if not DetaurBarDB.settings.raidReadyCheckAlertSound then
         DetaurBarDB.settings.raidReadyCheckAlertSound = "RaidWarning"
     end
+    if not DetaurBarDB.settings.mainTabsVisible then
+        DetaurBarDB.settings.mainTabsVisible = { ["Notes"] = true, ["Loot"] = true, ["Price"] = true, ["Settings"] = true }
+    end
     if not DetaurBarDB.settings.lootSubTabsVisible then
         DetaurBarDB.settings.lootSubTabsVisible = { ["Add"] = true, ["Delete"] = true }
     end
