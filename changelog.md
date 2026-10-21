@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-21 — News view: sort arrows on Low/High price headers
+
+### Added
+- **Sort arrow in the "Low price" and "High price" header rows** of Price > Chart > News view (`DetaurBar_UI.lua`, row `sortBtn`). Clicking toggles the section between its default order and sorting by the latest AH-scanned price, highest first. Each section has its own independent state (`DetaurBar.UI.newsSortLowByPrice` / `newsSortHighByPrice`, in `DetaurBar_UI_Price.lua`); items without a scanned price sort to the bottom (tie-break by title).
+- The arrow is grey in the default state and gold when the price sort is active; its tooltip is split into short lines and explicitly states the state: `Default state: Price list order` vs `Sorted by latest price (highest first)`, with the click action for each.
+
 ## 2026-08-15 — News view: new icon + click-through to Chart graph
 
 ### Changed

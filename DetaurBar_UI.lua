@@ -1363,6 +1363,50 @@ local function CreateRowFrame(index)
     downBtn:SetSize(21, 21)
     downBtn:SetPoint("RIGHT", swapBtn, "LEFT", -2, 0)
     row.downBtn = downBtn
+
+    -- News header sort button (Low price / High price sections)
+    local sortBtn = CreateFrame("Button", nil, row)
+    sortBtn:SetSize(18, 18)
+    sortBtn:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    sortBtn:SetNormalTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+    sortBtn:SetPushedTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Down")
+    sortBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    sortBtn:Hide()
+    sortBtn:SetScript("OnClick", function(self)
+        if self.sortSection == "low" then
+            DetaurBar.UI.newsSortLowByPrice = not DetaurBar.UI.newsSortLowByPrice
+        elseif self.sortSection == "high" then
+            DetaurBar.UI.newsSortHighByPrice = not DetaurBar.UI.newsSortHighByPrice
+        end
+        DetaurBar.UI.RefreshTasks()
+    end)
+    sortBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        local isLow = (self.sortSection == "low")
+        local active
+        if isLow then
+            active = DetaurBar.UI.newsSortLowByPrice
+        else
+            active = DetaurBar.UI.newsSortHighByPrice
+        end
+        GameTooltip:AddLine(isLow and "Low price" or "High price", 1.0, 0.82, 0.0)
+        if active then
+            GameTooltip:AddLine("Sorted by latest price", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("(highest first)", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("Click: restore default", 1.0, 1.0, 1.0)
+            GameTooltip:AddLine("(Price list order)", 0.7, 0.7, 0.7)
+        else
+            GameTooltip:AddLine("Default state:", 1.0, 1.0, 1.0)
+            GameTooltip:AddLine("Price list order", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("Click: sort by price", 1.0, 1.0, 1.0)
+            GameTooltip:AddLine("(highest first)", 0.7, 0.7, 0.7)
+        end
+        GameTooltip:Show()
+    end)
+    sortBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    row.sortBtn = sortBtn
     
     -- Copy/Duplicate Button (next to delete button, identical positioning as swapBtn since they are mutually exclusive)
     local copyBtn = CreateFrame("Button", nil, row)
@@ -2022,6 +2066,20 @@ function DetaurBar.UI.RefreshTasks()
                 table.insert(highItems, item)
             end
         end
+        local function SortByLatestPrice(list)
+            table.sort(list, function(a, b)
+                local aId = DetaurBar.UI.GetItemIdFromText(a.title)
+                local bId = DetaurBar.UI.GetItemIdFromText(b.title)
+                local aPrice = (aId and DetaurBar.UI.GetLatestPrice(aId)) or -1
+                local bPrice = (bId and DetaurBar.UI.GetLatestPrice(bId)) or -1
+                if aPrice == bPrice then
+                    return (a.title or "") < (b.title or "")
+                end
+                return aPrice > bPrice
+            end)
+        end
+        if DetaurBar.UI.newsSortLowByPrice then SortByLatestPrice(lowItems) end
+        if DetaurBar.UI.newsSortHighByPrice then SortByLatestPrice(highItems) end
         local combined = {}
         if #lowItems > 0 then
             table.insert(combined, { isHeader = true, title = "Low price" })
@@ -2066,6 +2124,8 @@ function DetaurBar.UI.RefreshTasks()
         row.reagentItemId = nil
         row.reagentName = nil
         row.thresholdText:Hide()
+        row.sortBtn:Hide()
+        row.sortBtn.sortSection = nil
         row.recipeRowHeight = nil
         row.itemIcon:SetSize(18, 18)
         row.itemIcon:SetPoint("LEFT", row, "LEFT", 6, 0)
@@ -2100,6 +2160,23 @@ function DetaurBar.UI.RefreshTasks()
             row.titleText:SetPoint("RIGHT", row, "RIGHT", -10, 0)
             row.titleText:SetText(item.title)
             row.titleText:SetTextColor(1.0, 0.82, 0.0, 1.0)
+            if category == "price" and DetaurBar.UI.IsNewsView() and (item.title == "Low price" or item.title == "High price") then
+                local isLow = (item.title == "Low price")
+                row.sortBtn.sortSection = isLow and "low" or "high"
+                local active = isLow and DetaurBar.UI.newsSortLowByPrice or DetaurBar.UI.newsSortHighByPrice
+                row.sortBtn:SetNormalTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+                row.sortBtn:SetPushedTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Down")
+                local normalTex = row.sortBtn:GetNormalTexture()
+                if normalTex then
+                    if active then
+                        normalTex:SetVertexColor(1.0, 0.82, 0.0)
+                    else
+                        normalTex:SetVertexColor(0.6, 0.6, 0.6)
+                    end
+                end
+                row.sortBtn:Show()
+                row.titleText:SetPoint("RIGHT", row, "RIGHT", -28, 0)
+            end
         elseif category:find("^tasks_") then
             row.checkbox:Show()
             row.itemIcon:Hide()

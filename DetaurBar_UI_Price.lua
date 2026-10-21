@@ -8,6 +8,8 @@ DetaurBar.UI.newsViewActive = true
 DetaurBar.UI.expandedPriceItemId = nil
 DetaurBar.UI.selectedPriceItemId = nil
 DetaurBar.UI.activePriceListName = "Default"
+DetaurBar.UI.newsSortLowByPrice = false
+DetaurBar.UI.newsSortHighByPrice = false
 
 -- News is no longer a separate sub-tab: it is a toggle view inside Chart.
 -- True when the Chart sub-tab is showing the News Low/High alert list.
