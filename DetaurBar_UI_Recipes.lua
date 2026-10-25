@@ -405,6 +405,7 @@ local function EnsureIngredientRow(box, index)
             GameTooltip:AddLine(self.ingredientName or "?", 1.0, 1.0, 1.0)
         end
         GameTooltip:AddLine("Click to link to chat", 0.5, 0.5, 0.5)
+        DetaurBar.UI.AppendLastScanPriceToTooltip(GameTooltip, rid)
         GameTooltip:Show()
     end)
 

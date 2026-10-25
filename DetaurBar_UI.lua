@@ -748,6 +748,26 @@ function DetaurBar.UI.GetUsableItemLink(text)
     return itemLink, nil
 end
 
+-- [ITEM HELPERS] AppendLastScanPriceToTooltip — appends the latest AH-scanned
+-- price to a tooltip, unless an "AH price" line is already present (the global
+-- OnTooltipSetItem hook adds it for hyperlinked items).
+function DetaurBar.UI.AppendLastScanPriceToTooltip(tooltip, itemId)
+    if not tooltip or not itemId then return end
+    for _, region in ipairs({ tooltip:GetRegions() }) do
+        if region.GetText then
+            local text = region:GetText()
+            if type(text) == "string" and text:find("AH price", 1, true) then
+                return
+            end
+        end
+    end
+    local latest = DetaurBar.UI.GetLatestPrice and DetaurBar.UI.GetLatestPrice(itemId)
+    if latest and latest > 0 then
+        tooltip:AddLine(" ")
+        tooltip:AddDoubleLine("AH price:", DetaurBar.UI.FormatPriceCompact(latest), 0.85, 0.85, 0.85, 1.0, 0.82, 0.0)
+    end
+end
+
 -- [ITEM HELPERS] GetItemThresholds — returns the tracked price item (with threshold/thresholdHigh) for an itemId, or nil
 function DetaurBar.UI.GetItemThresholds(itemId)
     if not itemId then return nil end
@@ -1581,6 +1601,7 @@ local function CreateRowFrame(index)
             end
             if row.reagentItemId then
                 GameTooltip:AddLine("Click to link to chat", 0.5, 0.5, 0.5)
+                DetaurBar.UI.AppendLastScanPriceToTooltip(GameTooltip, row.reagentItemId)
             end
             GameTooltip:Show()
         elseif row.itemCategory == "loot_add" or row.itemCategory == "loot_delete" or row.itemCategory == "sell" or row.itemCategory == "price" then
@@ -1610,6 +1631,7 @@ local function CreateRowFrame(index)
                             GameTooltip:SetHyperlink(itemLink)
                         end
                     end
+                    DetaurBar.UI.AppendLastScanPriceToTooltip(GameTooltip, itemId)
                     GameTooltip:Show()
                 end
             end

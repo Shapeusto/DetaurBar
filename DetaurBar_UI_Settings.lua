@@ -1224,6 +1224,7 @@ for col = 1, buffsItemCols do
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:ClearLines()
             GameTooltip:AddLine(data.name or ("Item ID: " .. data.itemId), 1.0, 1.0, 1.0)
+            DetaurBar.UI.AppendLastScanPriceToTooltip(GameTooltip, data.itemId)
             GameTooltip:Show()
         end
     end)
@@ -1312,6 +1313,7 @@ for row = 1, ROWS do
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:ClearLines()
                 GameTooltip:AddLine(data.name or ("Item ID: " .. data.itemId), 1.0, 1.0, 1.0)
+                DetaurBar.UI.AppendLastScanPriceToTooltip(GameTooltip, data.itemId)
                 GameTooltip:Show()
             end
         end)

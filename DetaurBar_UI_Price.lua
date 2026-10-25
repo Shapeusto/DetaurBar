@@ -997,6 +997,7 @@ function DetaurBar.UI.CreateBankGridSlots()
                             GameTooltip:AddLine("Server data not cached yet", 0.5, 0.5, 0.5)
                         end
                     end
+                    DetaurBar.UI.AppendLastScanPriceToTooltip(GameTooltip, self.itemId)
                     GameTooltip:Show()
                 end
             end)

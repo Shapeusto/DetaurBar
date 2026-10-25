@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-21 — Item tooltips include the last AH scan price
+
+### Added
+- **All addon item tooltips now show the latest AH-scanned price** (`AH price:` line, gold value) via the new helper `DetaurBar.UI.AppendLastScanPriceToTooltip(tooltip, itemId)` in `DetaurBar_UI.lua`. It skips the line when the global `OnTooltipSetItem` hook has already added it, so hyperlinked items never show it twice.
+- Wired into: loot/sell/price list rows and recipe reagent sub-rows (`DetaurBar_UI.lua`), Price > Recipes ingredient rows (`DetaurBar_UI_Recipes.lua`), Price > Bank grid slots (`DetaurBar_UI_Price.lua`), and the Alert > Buffs item-cooldown + Alert > Item tracking slots (`DetaurBar_UI_Settings.lua`). This covers items not yet in the client cache (offline fallback tooltips), which previously had no price line.
+
 ## 2026-10-21 — News view: sort arrows on Low/High price headers
 
 ### Added
