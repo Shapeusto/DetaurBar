@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-11-13 — Loot rows: delete button missing until reload
+
+### Fixed
+- **The delete (X) button did not appear next to newly added Loot items until a reload.** The `loot_add`/`loot_delete`/`sell` branch in `RefreshTasks` (`DetaurBar_UI.lua`) never set `row.deleteBtn` visibility, unlike every other branch. Rows are pooled and reused across categories, so a row previously used for a header, People > Guild, Price Recipes, or Price order-mode item (all of which hide the delete button) kept it hidden when later reused for a loot item; after a reload the rows are recreated with the button visible by default. Added an explicit `row.deleteBtn:Show()` so the button appears immediately when an item is added.
+
+## 2026-11-02 — People > Guild: "days" counts calendar days
+
+### Fixed
+- **The guild-member day counter used full 24-hour periods**, so a member first seen on 31 Oct still showed "1 day" on 2 Nov (only ~1.5 days elapsed). `DetaurBar.Data.GetGuildMembers` now uses the new `GuildDaysSince` helper (`DetaurBar_Data.lua`), which compares calendar dates (31 Oct → 2 Nov = 2 days) and falls back to elapsed days if the date conversion fails.
+
+## 2026-11-01 — People > Guild shows all guild members (not only online)
+
+### Fixed
+- **People > Guild only listed members that were in the currently loaded roster** (effectively the online players). The guild roster was requested only on `PLAYER_LOGIN`, and the old code pruned offline members from `guildSeen` on every update, so offline members never appeared and their `firstSeen` kept resetting.
+- The roster is now re-requested on `PLAYER_ENTERING_WORLD`, on `PLAYER_GUILD_UPDATE`, when opening People > Guild, and whenever the roster looks incomplete (some entries return no name). New helper `DetaurBar.UI.RequestGuildRoster(force)` in `DetaurBar_UI_People.lua`, throttled to one request per 5s.
+
+### Changed
+- **`DetaurBar.Data.GetGuildMembers` now persists every member** in `DetaurBarDB.people.guildMembers` and builds the list from that cache, so offline members stay visible instead of being dropped. Online state is refreshed from the current roster; the list is sorted online-first, then by first-seen date.
+- Added a one-time migration from the old `DetaurBarDB.people.guildSeen` timestamp map into `guildMembers` records; `guildSeen` is cleared after migration.
+- The member cache is reset automatically when the guild name changes (`DetaurBarDB.people.guildName`), so members from a previous guild do not leak into the new one.
+
+### Notes
+- "Days" is the time since the addon first recorded the member, because the 3.3.5a API does not expose a real guild-join date. With the pruning removed, it now increments reliably and is no longer reset between sessions.
+
 ## 2026-10-21 — Item tooltips include the last AH scan price
 
 ### Added

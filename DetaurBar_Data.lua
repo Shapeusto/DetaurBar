@@ -86,11 +86,22 @@ function DetaurBar.Data.InitializeDB()
         DetaurBarDB.recipes = {}
     end
     if not DetaurBarDB.people then
-        DetaurBarDB.people = { guildSeen = {}, enemies = {} }
+        DetaurBarDB.people = { guildSeen = {}, guildMembers = {}, enemies = {} }
     end
     if not DetaurBarDB.people.guildSeen then
         DetaurBarDB.people.guildSeen = {}
     end
+    if not DetaurBarDB.people.guildMembers then
+        DetaurBarDB.people.guildMembers = {}
+    end
+    -- [MIGRATION 2026-10-31] guildSeen stored only timestamps; move them into
+    -- guildMembers records so offline members stay visible after leaving the roster cache.
+    for memberName, value in pairs(DetaurBarDB.people.guildSeen) do
+        if type(value) == "number" and not DetaurBarDB.people.guildMembers[memberName] then
+            DetaurBarDB.people.guildMembers[memberName] = { firstSeen = value, name = memberName }
+        end
+    end
+    DetaurBarDB.people.guildSeen = {}
     if not DetaurBarDB.people.enemies then
         DetaurBarDB.people.enemies = {}
     end
@@ -561,54 +572,102 @@ function DetaurBar.Data.GetItems(category)
     return {}
 end
 
+-- Days elapsed on the calendar (Oct 31 -> Nov 2 = 2), not full 24h periods.
+-- The WoW 3.3.5a API has no real guild-join date, so this is measured against firstSeen.
+local function GuildDaysSince(ts)
+    local now = time()
+    if not ts then return 0 end
+    local a = date("*t", ts)
+    local b = date("*t", now)
+    if a and b then
+        local dayA = time({ year = a.year, month = a.month, day = a.day, hour = 12 })
+        local dayB = time({ year = b.year, month = b.month, day = b.day, hour = 12 })
+        if dayA and dayB then
+            return math.max(0, math.floor((dayB - dayA) / 86400 + 0.5))
+        end
+    end
+    return math.max(0, math.floor((now - ts) / 86400))
+end
+
 function DetaurBar.Data.GetGuildMembers()
     DetaurBar.Data.InitializeDB()
     local list = {}
     if not IsInGuild() then
         return list
     end
-    local numMembers = GetNumGuildMembers()
-    if not numMembers or numMembers == 0 then
-        return list
-    end
 
-    local seen = DetaurBarDB.people.guildSeen
+    local members = DetaurBarDB.people.guildMembers
+    local guildName = GetGuildInfo("player")
+    if guildName then
+        if not DetaurBarDB.people.guildName then
+            DetaurBarDB.people.guildName = guildName
+        elseif DetaurBarDB.people.guildName ~= guildName then
+            DetaurBarDB.people.guildName = guildName
+            members = {}
+            DetaurBarDB.people.guildMembers = members
+        end
+    end
     local now = time()
+    local numMembers = GetNumGuildMembers() or 0
     local current = {}
+    local incomplete = false
+
     for i = 1, numMembers do
         local name, rank, rankIndex, level, class, zone, note, officernote, online, status, classFileName = GetGuildRosterInfo(i)
         if name then
             local shortName = name:match("^([^-]+)") or name
             current[shortName] = true
-            if not seen[shortName] then
-                seen[shortName] = now
+            local rec = members[shortName]
+            if not rec then
+                rec = { firstSeen = now, name = shortName }
+                members[shortName] = rec
             end
-            local firstSeen = seen[shortName]
-            local days = math.max(0, math.floor((now - firstSeen) / 86400))
-            table.insert(list, {
-                id = shortName,
-                name = shortName,
-                title = shortName,
-                rank = rank,
-                rankIndex = rankIndex,
-                level = level,
-                class = class,
-                classFileName = classFileName,
-                zone = zone,
-                online = online,
-                firstSeen = firstSeen,
-                days = days,
-            })
+            rec.name = shortName
+            rec.rank = rank
+            rec.rankIndex = rankIndex
+            rec.level = level
+            rec.class = class
+            rec.classFileName = classFileName
+            rec.zone = zone
+            rec.online = online and true or false
+        else
+            -- Roster data not fully received yet (offline members not loaded).
+            incomplete = true
         end
     end
 
-    for memberName in pairs(seen) do
-        if not current[memberName] then
-            seen[memberName] = nil
+    -- Ask the client for the full roster when it looks partial.
+    if incomplete and DetaurBar.UI and DetaurBar.UI.RequestGuildRoster then
+        DetaurBar.UI.RequestGuildRoster()
+    end
+
+    -- Members missing from the current roster are offline (kept so they stay visible).
+    for shortName, rec in pairs(members) do
+        if not current[shortName] then
+            rec.online = false
         end
+        local firstSeen = rec.firstSeen or now
+        local days = GuildDaysSince(firstSeen)
+        table.insert(list, {
+            id = shortName,
+            name = shortName,
+            title = shortName,
+            rank = rec.rank,
+            rankIndex = rec.rankIndex,
+            level = rec.level,
+            class = rec.class,
+            classFileName = rec.classFileName,
+            zone = rec.zone,
+            online = rec.online and true or false,
+            firstSeen = firstSeen,
+            days = days,
+        })
     end
 
     table.sort(list, function(a, b)
+        if a.online ~= b.online then
+            return a.online and not b.online
+        end
         if a.firstSeen ~= b.firstSeen then
             return a.firstSeen < b.firstSeen
         end

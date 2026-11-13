@@ -2542,6 +2542,7 @@ function DetaurBar.UI.RefreshTasks()
             else
                 row.swapBtn:Hide()
             end
+            row.deleteBtn:Show()
             
             -- Query item cache to pull exact name, icon texture, and color code by rarity quality
             local itemName, itemLink, itemRarity, _, _, _, _, _, _, itemTexture

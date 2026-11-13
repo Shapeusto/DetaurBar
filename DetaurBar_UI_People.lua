@@ -77,6 +77,18 @@ function DetaurBar.UI.UpdatePeopleSubTabVisuals()
     end
 end
 
+local lastGuildRosterRequest = 0
+
+function DetaurBar.UI.RequestGuildRoster(force)
+    if not IsInGuild() then return end
+    local now = GetTime()
+    if not force and (now - lastGuildRosterRequest) < 5 then
+        return
+    end
+    lastGuildRosterRequest = now
+    GuildRoster()
+end
+
 function DetaurBar.UI.SelectPeopleSubTab(subTabName)
     if subTabName ~= "Guild" and subTabName ~= "Enemies" then
         subTabName = "Guild"
@@ -99,6 +111,10 @@ function DetaurBar.UI.SelectPeopleSubTab(subTabName)
         else
             DetaurBar.UI.addButton:Hide()
         end
+    end
+
+    if not isEnemies then
+        DetaurBar.UI.RequestGuildRoster()
     end
 
     DetaurBar.UI.UpdateInputPlaceholder()
@@ -231,13 +247,12 @@ end
 
 local peopleEvents = CreateFrame("Frame")
 peopleEvents:RegisterEvent("PLAYER_LOGIN")
+peopleEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
 peopleEvents:RegisterEvent("PLAYER_GUILD_UPDATE")
 peopleEvents:RegisterEvent("GUILD_ROSTER_UPDATE")
 peopleEvents:SetScript("OnEvent", function(self, event)
-    if event == "PLAYER_LOGIN" or event == "PLAYER_GUILD_UPDATE" then
-        if IsInGuild() then
-            GuildRoster()
-        end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_GUILD_UPDATE" then
+        DetaurBar.UI.RequestGuildRoster(true)
         return
     end
 
