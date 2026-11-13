@@ -849,6 +849,21 @@ function DetaurBar.Data.RecordSellTransaction(itemId, pricePerItem, quantity, ti
     })
 end
 
+function DetaurBar.Data.DeleteBuySellRecord(itemId, ts, recType)
+    DetaurBar.Data.InitializeDB()
+    local faction = UnitFactionGroup("player") or "Unknown"
+    local key = itemId .. ":" .. faction
+    local list = DetaurBarDB.buySellHistory and DetaurBarDB.buySellHistory[key]
+    if not list then return false end
+    for i, record in ipairs(list) do
+        if record.ts == ts and record.type == recType then
+            table.remove(list, i)
+            return true
+        end
+    end
+    return false
+end
+
 function DetaurBar.Data.DeletePricePoint(itemId, timestampStr)
     DetaurBar.Data.InitializeDB()
     local faction = UnitFactionGroup("player") or "Unknown"

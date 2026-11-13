@@ -20,24 +20,43 @@ confirmFrame:Hide()
 confirmFrame:SetScript("OnHide", function(self)
     self.pendingItemId = nil
     self.pendingTimestamp = nil
+    self.pendingBuySellTs = nil
+    self.pendingBuySellType = nil
 end)
 
 local confirmText = confirmFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 confirmText:SetPoint("TOP", confirmFrame, "TOP", 0, -15)
 confirmText:SetText("Delete this price data point?")
 
+local function ShowDeleteConfirm(message, itemId, timestamp, buySellTs, buySellType)
+    confirmText:SetText(message)
+    confirmFrame.pendingItemId = itemId
+    confirmFrame.pendingTimestamp = timestamp
+    confirmFrame.pendingBuySellTs = buySellTs
+    confirmFrame.pendingBuySellType = buySellType
+    confirmFrame:ClearAllPoints()
+    confirmFrame:SetPoint("CENTER", UIParent, "CENTER")
+    confirmFrame:Show()
+end
+
 local confirmYes = CreateFrame("Button", nil, confirmFrame, "GameMenuButtonTemplate")
 confirmYes:SetSize(80, 25)
 confirmYes:SetPoint("BOTTOMLEFT", confirmFrame, "BOTTOMLEFT", 35, 25)
 confirmYes:SetText("Yes")
 confirmYes:SetScript("OnClick", function()
-    if confirmFrame.pendingItemId and confirmFrame.pendingTimestamp then
-        DetaurBar.Data.DeletePricePoint(confirmFrame.pendingItemId, confirmFrame.pendingTimestamp)
-        confirmFrame.pendingItemId = nil
-        confirmFrame.pendingTimestamp = nil
-        confirmFrame:Hide()
-        DetaurBar.UI.RefreshTasks()
+    local itemId = confirmFrame.pendingItemId
+    local timestamp = confirmFrame.pendingTimestamp
+    local buySellTs = confirmFrame.pendingBuySellTs
+    local buySellType = confirmFrame.pendingBuySellType
+    if itemId then
+        if buySellTs then
+            DetaurBar.Data.DeleteBuySellRecord(itemId, buySellTs, buySellType)
+        elseif timestamp then
+            DetaurBar.Data.DeletePricePoint(itemId, timestamp)
+        end
     end
+    confirmFrame:Hide()
+    DetaurBar.UI.RefreshTasks()
 end)
 
 local confirmNo = CreateFrame("Button", nil, confirmFrame, "GameMenuButtonTemplate")
@@ -45,8 +64,6 @@ confirmNo:SetSize(80, 25)
 confirmNo:SetPoint("BOTTOMRIGHT", confirmFrame, "BOTTOMRIGHT", -35, 25)
 confirmNo:SetText("No")
 confirmNo:SetScript("OnClick", function()
-    confirmFrame.pendingItemId = nil
-    confirmFrame.pendingTimestamp = nil
     confirmFrame:Hide()
 end)
 
@@ -145,6 +162,7 @@ function DetaurBar.UI.DrawGfLine(row, gf, x1, y1, x2, y2, thick, r, g, b, a)
     local dx, dy = x2 - x1, y2 - y1
     local steps = math.floor(math.max(math.abs(dx), math.abs(dy)))
     if steps < 1 then steps = 1 end
+    if steps > 2000 then steps = 2000 end
     local sx, sy = dx / steps, dy / steps
     for i = 0, steps do
         local t = DetaurBar.UI.GfTex(row, gf)
@@ -281,7 +299,9 @@ function DetaurBar.UI.DrawPriceGraph(row, gf, itemId)
     -- Lines and dots
     local prevX, prevY
     for _, p in ipairs(points) do
-        local x, y = toX(p.ts), toY(p.price)
+        local pTs = p.ts
+        local pPrice = p.price
+        local x, y = toX(pTs), toY(pPrice)
         if prevX then
             DetaurBar.UI.DrawGfLine(row, gf, prevX, prevY, x, y, 1.5, 1.0, 0.82, 0.0, 0.9)
         end
@@ -302,8 +322,8 @@ function DetaurBar.UI.DrawPriceGraph(row, gf, itemId)
             dot:SetTexture(1, 0.82, 0, 1)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:ClearLines()
-            GameTooltip:AddLine(date("%d.%m.%Y %H:%M", p.ts), 1.0, 0.82, 0.0)
-            GameTooltip:AddLine(DetaurBar.UI.FormatMoney(p.price), 1.0, 1.0, 1.0)
+            GameTooltip:AddLine(date("%d.%m.%Y %H:%M", pTs), 1.0, 0.82, 0.0)
+            GameTooltip:AddLine(DetaurBar.UI.FormatMoney(pPrice), 1.0, 1.0, 1.0)
             GameTooltip:AddLine("Right-click to delete", 0.5, 0.5, 0.5)
             GameTooltip:Show()
         end)
@@ -314,11 +334,7 @@ function DetaurBar.UI.DrawPriceGraph(row, gf, itemId)
         end)
         hover:SetScript("OnClick", function(self, button)
             if button == "RightButton" then
-                confirmFrame.pendingItemId = itemId
-                confirmFrame.pendingTimestamp = tostring(p.ts)
-                confirmFrame:ClearAllPoints()
-                confirmFrame:SetPoint("CENTER", UIParent, "CENTER")
-                confirmFrame:Show()
+                ShowDeleteConfirm("Delete this price data point?", itemId, tostring(pTs), nil, nil)
             end
         end)
         hover:Show()
@@ -333,14 +349,17 @@ function DetaurBar.UI.DrawPriceGraph(row, gf, itemId)
         if bsHistory and #bsHistory > 0 then
             local prevBX, prevBY
             for _, rec in ipairs(bsHistory) do
-                if rec.ts >= cutoff then
+                local recTs = rec.ts
+                local recType = rec.type
+                if recTs >= cutoff then
                     local markerPrice = rec.price or dMin
                     if markerPrice <= 0 then
                         markerPrice = dMin
                     end
-                    local bx, by = toX(rec.ts), toY(markerPrice)
+                    local bx, by = toX(recTs), toY(markerPrice)
+                    bx = math.max(GRAPH_PAD_L, math.min(GRAPH_PAD_L + plotW, bx))
                     by = math.max(GRAPH_PAD_B, math.min(GRAPH_PAD_B + plotH, by))
-                    local isBuy = rec.type == "buy"
+                    local isBuy = recType == "buy"
                     local bsR, bsG, bsB = isBuy and 1.0 or 0.0, isBuy and 0.0 or 1.0, 0.0
 
                     -- Connect to previous buy/sell marker
@@ -360,17 +379,24 @@ function DetaurBar.UI.DrawPriceGraph(row, gf, itemId)
                     hover:SetSize(14, 14)
                     hover:SetPoint("CENTER", gf, "BOTTOMLEFT", bx, by)
                     hover:EnableMouse(true)
+                    hover:RegisterForClicks("RightButtonUp")
                     hover:SetScript("OnEnter", function(self)
                         dot:SetSize(9, 9)
                         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                         GameTooltip:ClearLines()
-                        GameTooltip:AddLine(date("%d.%m.%Y %H:%M", rec.ts), 1.0, 0.82, 0.0)
+                        GameTooltip:AddLine(date("%d.%m.%Y %H:%M", recTs), 1.0, 0.82, 0.0)
                         GameTooltip:AddLine((isBuy and "Buy" or "Sell") .. " " .. DetaurBar.UI.FormatMoney(markerPrice), bsR, bsG, bsB)
+                        GameTooltip:AddLine("Right-click to delete", 0.5, 0.5, 0.5)
                         GameTooltip:Show()
                     end)
                     hover:SetScript("OnLeave", function(self)
                         dot:SetSize(7, 7)
                         GameTooltip:Hide()
+                    end)
+                    hover:SetScript("OnClick", function(self, button)
+                        if button == "RightButton" then
+                            ShowDeleteConfirm("Delete this " .. (isBuy and "buy" or "sell") .. " record?", itemId, nil, recTs, recType)
+                        end
                     end)
                     hover:Show()
 

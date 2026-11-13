@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-14 — Chart: right-click delete for buy/sell markers + crash fix
+
+### Added
+- **Right-click delete for buy/sell markers** on the Price > Chart graph (`DetaurBar_UI_Graph.lua`). The red/green buy/sell dots now register `RightButtonUp` and open the same confirmation dialog as price points, showing "Delete this buy/sell record?". New helper `DetaurBar.Data.DeleteBuySellRecord(itemId, ts, type)` removes the matching record from `DetaurBarDB.buySellHistory`. The confirmation frame was generalized (`ShowDeleteConfirm`) to handle both price points and buy/sell records.
+
+### Fixed
+- **Game crash when viewing items with buy/sell records outside the price history time range** (e.g. Swiftthistle). `toX(recTs)` for an out-of-range timestamp produced a huge negative x-coordinate (only `by` was clamped, not `bx`), so `DrawGfLine` computed millions of dot steps and ran out of memory. `bx` is now clamped to the plot area like `by`, and `DrawGfLine` caps its step count at 2000 as a safety net, so no coordinate can ever crash the graph again.
+- **Lua 5.1 `for`-loop closure bug**: the loop control variables `p` (price points) and `rec` (buy/sell) were captured by the tooltip/delete closures, so every dot referenced the *last* iteration's timestamp/price — tooltips showed the wrong record and right-click delete removed the wrong entry. Both loops now copy `ts`/`price`/`type` into per-iteration locals before the closures.
+
 ## 2026-11-13 — Loot rows: delete button missing until reload
 
 ### Fixed
