@@ -2,7 +2,7 @@
 -- Price tab: price item sub-tabs, graph panel, sub-tab bar, threshold row, AH interval, price sub-tabs
 
 DetaurBar.UI.priceItemSubTabs = {}
-DetaurBar.UI.priceItemSubTabNames = { "Chart", "List", "Bank", "Recipes" }
+DetaurBar.UI.priceItemSubTabNames = { "Chart", "List", "Bank", "Recipes", "Sales" }
 DetaurBar.UI.activePriceItemSubTab = "Chart"
 DetaurBar.UI.newsViewActive = true
 DetaurBar.UI.expandedPriceItemId = nil
@@ -442,6 +442,193 @@ DetaurBar.UI.ahScanButton:SetScript("OnClick", function()
     end
 end)
 
+-- ============================================
+--  SALES SUB-TAB: my current auction listings
+-- ============================================
+DetaurBar.UI.salesItems = {}
+DetaurBar.UI.salesLastUpdated = nil
+DetaurBar.UI.salesAggregateMode = false
+
+DetaurBar.UI.salesPanel = CreateFrame("Frame", nil, DetaurBar.UI.frame)
+DetaurBar.UI.salesPanel:SetPoint("TOPLEFT", DetaurBar.UI.frame, "TOPLEFT", 14, -86)
+DetaurBar.UI.salesPanel:SetPoint("TOPRIGHT", DetaurBar.UI.frame, "TOPRIGHT", -14, -86)
+DetaurBar.UI.salesPanel:SetHeight(28)
+DetaurBar.UI.salesPanel:SetBackdrop({
+    bgFile   = "Interface\\ChatFrame\\ChatFrameBackground",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 12, edgeSize = 12,
+    insets = { left=3, right=3, top=3, bottom=3 }
+})
+DetaurBar.UI.salesPanel:SetBackdropColor(0.1, 0.1, 0.1, 0.95)
+DetaurBar.UI.salesPanel:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.8)
+DetaurBar.UI.salesPanel:Hide()
+
+DetaurBar.UI.salesRefreshButton = CreateFrame("Button", nil, DetaurBar.UI.salesPanel, "UIPanelButtonTemplate")
+DetaurBar.UI.salesRefreshButton:SetSize(64, 20)
+DetaurBar.UI.salesRefreshButton:SetPoint("LEFT", DetaurBar.UI.salesPanel, "LEFT", 6, 0)
+DetaurBar.UI.salesRefreshButton:SetText("Refresh")
+DetaurBar.UI.SetSimpleTooltip(DetaurBar.UI.salesRefreshButton, "Refresh",
+    "Reload the list of items you currently have listed in the Auction House.")
+DetaurBar.UI.salesRefreshButton:SetScript("OnClick", function()
+    DetaurBar.UI.RefreshSalesList()
+end)
+
+DetaurBar.UI.salesAggregateToggle = CreateFrame("Button", nil, DetaurBar.UI.salesPanel)
+DetaurBar.UI.salesAggregateToggle:SetSize(22, 22)
+DetaurBar.UI.salesAggregateToggle:SetPoint("LEFT", DetaurBar.UI.salesRefreshButton, "RIGHT", 6, 0)
+DetaurBar.UI.salesAggregateToggle:SetBackdrop({
+    bgFile   = "Interface\\ChatFrame\\ChatFrameBackground",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 12, edgeSize = 12,
+    insets = { left=3, right=3, top=3, bottom=3 }
+})
+local salesAggIcon = DetaurBar.UI.salesAggregateToggle:CreateTexture(nil, "ARTWORK")
+salesAggIcon:SetSize(16, 16)
+salesAggIcon:SetPoint("CENTER", DetaurBar.UI.salesAggregateToggle, "CENTER", 0, 0)
+salesAggIcon:SetTexture("Interface\\Icons\\INV_Jewelcrafting_Dragonseye03")
+DetaurBar.UI.salesAggregateToggle.icon = salesAggIcon
+local salesAggHighlight = DetaurBar.UI.salesAggregateToggle:CreateTexture(nil, "HIGHLIGHT")
+salesAggHighlight:SetAllPoints(DetaurBar.UI.salesAggregateToggle)
+salesAggHighlight:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+salesAggHighlight:SetBlendMode("ADD")
+DetaurBar.UI.SetSimpleTooltip(DetaurBar.UI.salesAggregateToggle, "Group by item",
+    "Switch between listing every auction individually and grouping identical items with their total count and price.")
+
+function DetaurBar.UI.salesAggregateToggle:UpdateVisualState()
+    local on = DetaurBar.UI.salesAggregateMode
+    self.icon:SetDesaturated(not on)
+    if on then
+        self:SetBackdropColor(0.18, 0.12, 0.06, 0.95)
+        self:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
+    else
+        self:SetBackdropColor(0, 0, 0, 0.55)
+        self:SetBackdropBorderColor(0.35, 0.35, 0.35, 0.9)
+    end
+end
+DetaurBar.UI.salesAggregateToggle:SetScript("OnClick", function()
+    DetaurBar.UI.salesAggregateMode = not DetaurBar.UI.salesAggregateMode
+    DetaurBar.UI.salesAggregateToggle:UpdateVisualState()
+    DetaurBar.UI.RefreshTasks()
+end)
+DetaurBar.UI.salesAggregateToggle:UpdateVisualState()
+
+DetaurBar.UI.salesSummaryText = DetaurBar.UI.salesPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+DetaurBar.UI.salesSummaryText:SetPoint("RIGHT", DetaurBar.UI.salesPanel, "RIGHT", -6, 0)
+DetaurBar.UI.salesSummaryText:SetTextColor(1.0, 0.82, 0.0, 1.0)
+
+function DetaurBar.UI.UpdateSalesSummary()
+    local list = DetaurBar.UI.salesItems or {}
+    local totalBuyout = 0
+    for _, item in ipairs(list) do
+        if item.buyout and item.buyout > 0 then
+            totalBuyout = totalBuyout + item.buyout
+        end
+    end
+    if #list == 0 then
+        DetaurBar.UI.salesSummaryText:SetText("No auctions listed")
+    else
+        DetaurBar.UI.salesSummaryText:SetText(#list .. " auction" .. (#list == 1 and "" or "s") .. "  ·  " .. DetaurBar.UI.FormatMoney(totalBuyout))
+    end
+end
+
+function DetaurBar.UI.RefreshSalesList(trustEmpty)
+    DetaurBar.Data.InitializeDB()
+    if not DetaurBarDB.salesCache then DetaurBarDB.salesCache = {} end
+
+    local num = GetNumAuctionItems("owner")
+    local list = DetaurBarDB.salesCache
+
+    if num and num > 0 then
+        -- Fresh data from the server — rebuild and persist the cache
+        list = {}
+        for i = 1, num do
+            local name, texture, count, quality, _, _, minBid, _, buyoutPrice, bidAmount = GetAuctionItemInfo("owner", i)
+            local link = GetAuctionItemLink("owner", i)
+            local itemId = link and tonumber(link:match("item:(%d+)"))
+            if not itemId and name and DetaurBar.Data.ItemDatabase then
+                itemId = DetaurBar.Data.ItemDatabase[name:lower()]
+            end
+            if itemId and not texture then
+                texture = DetaurBar.Data.GetItemTexture(itemId)
+            end
+            table.insert(list, {
+                id = itemId and tostring(itemId) or ("a" .. i),
+                itemId = itemId,
+                name = name,
+                texture = texture,
+                count = count,
+                minBid = minBid,
+                buyout = buyoutPrice,
+                bid = bidAmount,
+                quality = quality,
+            })
+        end
+        DetaurBarDB.salesCache = list
+        DetaurBar.UI.salesLastUpdated = time()
+    elseif trustEmpty then
+        -- Owned list was just refreshed and is genuinely empty
+        DetaurBarDB.salesCache = {}
+        DetaurBar.UI.salesLastUpdated = time()
+        list = {}
+    end
+    -- Otherwise keep the last known list from the cache
+
+    DetaurBar.UI.salesItems = list
+    DetaurBar.UI.UpdateSalesSummary()
+    if DetaurBar.UI.activePriceItemSubTab == "Sales" then
+        DetaurBar.UI.RefreshTasks()
+    end
+end
+
+-- Group identical items from the sales list, summing count and buyout/bid.
+function DetaurBar.UI.GetAggregatedSalesItems()
+    local groups = {}
+    local order = {}
+    for _, item in ipairs(DetaurBar.UI.salesItems or {}) do
+        if item.itemId then
+            local g = groups[item.itemId]
+            if not g then
+                g = {
+                    id = "agg:" .. item.itemId,
+                    itemId = item.itemId,
+                    name = item.name,
+                    texture = item.texture,
+                    quality = item.quality,
+                    count = 0,
+                    buyout = 0,
+                    bid = 0,
+                    isAggregate = true,
+                }
+                groups[item.itemId] = g
+                table.insert(order, g)
+            end
+            g.count = g.count + (item.count or 1)
+            if item.buyout and item.buyout > 0 then
+                g.buyout = g.buyout + item.buyout
+            end
+            if item.bid and item.bid > 0 then
+                g.bid = g.bid + item.bid
+            end
+            if not g.name and item.name then g.name = item.name end
+            if not g.texture and item.texture then g.texture = item.texture end
+        else
+            table.insert(order, {
+                id = item.id,
+                itemId = nil,
+                name = item.name,
+                texture = item.texture,
+                quality = item.quality,
+                count = item.count,
+                buyout = item.buyout,
+                bid = item.bid,
+                minBid = item.minBid,
+                isAggregate = true,
+            })
+        end
+    end
+    return order
+end
+
 -- [PRICE/SUB-TABS] 4 price sub-tab names + visual update
 DetaurBar.UI.priceSubTabNames = { "Daily", "Weekly", "Monthly", "Yearly" }
 DetaurBar.UI.activePriceSubTab = "Daily"
@@ -531,11 +718,17 @@ function DetaurBar.UI.SelectPriceItemSubTab(subTabName)
     if DetaurBar.UI.priceAhIntervalRow then DetaurBar.UI.priceAhIntervalRow:Hide() end
     if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Hide() end
     if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+    if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
 
     if subTabName == "Recipes" then
         DetaurBar.UI.editBox:Hide()
         DetaurBar.UI.addButton:Hide()
         if DetaurBar.UI.ShowRecipesPanel then DetaurBar.UI.ShowRecipesPanel() end
+    elseif subTabName == "Sales" then
+        DetaurBar.UI.editBox:Hide()
+        DetaurBar.UI.addButton:Hide()
+        if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Show() end
+        DetaurBar.UI.RefreshSalesList()
     elseif subTabName == "Bank" then
         DetaurBar.UI.editBox:Hide()
         DetaurBar.UI.addButton:Hide()

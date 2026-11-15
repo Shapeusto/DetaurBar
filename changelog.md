@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-15 — Price > Sales sub-tab (my auctions) + group-by-item toggle
+
+### Added
+- **New Price sub-tab "Sales"** (`DetaurBar_UI_Price.lua`): lists everything you currently have in the Auction House — icon, name, quantity and price (buyout, else current bid, else min bid). Data is read from the owned-auction list (`GetNumAuctionItems("owner")` / `GetAuctionItemInfo("owner", i)`); the item ID is parsed from `GetAuctionItemLink("owner", i)` because `GetAuctionItemInfo` does not reliably return the ID in 3.3.5a. Hover shows a tooltip (quantity, buyout, current bid); shift-click links the item to chat.
+- **Persistent cache** (`DetaurBarDB.salesCache`): the list survives leaving the Auction House and reloads. It is overwritten only when fresh data is available (`GetNumAuctionItems("owner") > 0`) or when `AUCTION_OWNED_LIST_UPDATE` confirms the list is genuinely empty (`RefreshSalesList(true)`); otherwise the last known list is shown.
+- **Refresh button + summary** in the Sales header row: "Refresh" reloads the list, and the summary shows the auction count and total buyout.
+- **"Group by item" toggle** (icon `INV_Jewelcrafting_Dragonseye03`, next to Refresh): switches between listing every auction individually and grouping identical items with their total count and total buyout (e.g. `10x Earthroot  20G 2S`). Runtime-only state `DetaurBar.UI.salesAggregateMode`; aggregation is done by `DetaurBar.UI.GetAggregatedSalesItems()`.
+
+### Changed
+- `DetaurBar_Core.lua` registers `AUCTION_OWNED_LIST_UPDATE` and refreshes the sales list on `AUCTION_HOUSE_SHOW`.
+- Price sub-tab visibility (Settings > Price checkboxes) and the `priceSubTabsVisible` default now include "Sales".
+
 ## 2026-11-14 — Chart: right-click delete for buy/sell markers + crash fix
 
 ### Added

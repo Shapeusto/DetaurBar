@@ -10,6 +10,7 @@ eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 eventFrame:RegisterEvent("AUCTION_HOUSE_SHOW")
 eventFrame:RegisterEvent("AUCTION_ITEM_LIST_UPDATE")
+eventFrame:RegisterEvent("AUCTION_OWNED_LIST_UPDATE")
 eventFrame:RegisterEvent("LFG_PROPOSAL_SHOW")
 eventFrame:RegisterEvent("LFG_PROPOSAL_HIDE")
 eventFrame:RegisterEvent("LFG_PROPOSAL_CLOSE")
@@ -178,6 +179,9 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, ...)
             if DetaurBar.AHScan and DetaurBar.AHScan.StartScan then
                 DetaurBar.AHScan.StartScan()
             end
+            if DetaurBar.UI and DetaurBar.UI.RefreshSalesList then
+                DetaurBar.UI.RefreshSalesList()
+            end
         end)
 
     elseif event == "LFG_PROPOSAL_SHOW" then
@@ -217,6 +221,11 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, ...)
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         if DetaurBar.AHScan and DetaurBar.AHScan.OnResults then
             DetaurBar.AHScan.OnResults()
+        end
+
+    elseif event == "AUCTION_OWNED_LIST_UPDATE" then
+        if DetaurBar.UI and DetaurBar.UI.RefreshSalesList then
+            DetaurBar.UI.RefreshSalesList(true)
         end
 
     elseif event == "LOOT_OPENED" then

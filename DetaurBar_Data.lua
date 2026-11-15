@@ -315,7 +315,7 @@ function DetaurBar.Data.InitializeDB()
         DetaurBarDB.settings.lootSubTabsVisible = { ["Add"] = true, ["Delete"] = true }
     end
     if not DetaurBarDB.settings.priceSubTabsVisible then
-        DetaurBarDB.settings.priceSubTabsVisible = { ["Chart"] = true, ["Bank"] = true, ["List"] = true, ["Recipes"] = true }
+        DetaurBarDB.settings.priceSubTabsVisible = { ["Chart"] = true, ["Bank"] = true, ["List"] = true, ["Recipes"] = true, ["Sales"] = true }
     end
     if not DetaurBarDB.settings.alertSubTabsVisible then
         DetaurBarDB.settings.alertSubTabsVisible = { ["Dung"] = true, ["Raid"] = true, ["WG"] = true, ["Random"] = true, ["Enemy"] = true, ["Buffs"] = true, ["Debuffs"] = true, ["Item"] = true, ["Arena"] = true }

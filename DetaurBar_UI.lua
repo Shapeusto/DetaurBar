@@ -223,7 +223,7 @@ local function RebuildSettingsMenuCheckboxes()
             lab:SetTextColor(1, 0.82, 0, 1)
         end
     elseif active == "Price" then
-        local priceKeys = { "Chart", "List", "Bank", "Recipes" }
+        local priceKeys = { "Chart", "List", "Bank", "Recipes", "Sales" }
         for idx, key in ipairs(priceKeys) do
             local cb = CreateFrame("CheckButton", nil, panel.content, "UICheckButtonTemplate")
             cb:SetSize(20, 20)
@@ -966,6 +966,7 @@ function DetaurBar.UI.UpdateContentAnchors()
         if DetaurBar.UI.priceListPanel then DetaurBar.UI.priceListPanel:Hide() end
         if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
         if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+        if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
         return
     end
     if DetaurBar.UI.settingsMenuPanel then DetaurBar.UI.settingsMenuPanel:Hide() end
@@ -980,6 +981,7 @@ function DetaurBar.UI.UpdateContentAnchors()
         if DetaurBar.UI.priceListPanel then DetaurBar.UI.priceListPanel:Hide() end
         if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
         if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+        if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
         if DetaurBar.UI.alertSubTabBar then DetaurBar.UI.alertSubTabBar:Show() end
         if DetaurBar.UI.alertListBackground then DetaurBar.UI.alertListBackground:Show() end
         if DetaurBar.UI.alertScrollFrame then DetaurBar.UI.alertScrollFrame:Show() end
@@ -1017,6 +1019,8 @@ function DetaurBar.UI.UpdateContentAnchors()
         scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -150)
     elseif activeTab == "Price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
         scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -122)
+    elseif activeTab == "Price" and DetaurBar.UI.activePriceItemSubTab == "Sales" then
+        scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -118)
     elseif activeTab == "Notes" or activeTab == "Price" or activeTab == "People" then
         scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -88)
     elseif activeTab == "Loot" and DetaurBar.UI.activeLootSubTab == "Delete" then
@@ -1036,6 +1040,7 @@ function DetaurBar.UI.UpdateContentAnchors()
             if DetaurBar.UI.priceListPanel then DetaurBar.UI.priceListPanel:Hide() end
             if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
             if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+            if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
 
             if DetaurBar.UI.newsViewActive then
                 -- News view: interval row at the bottom
@@ -1091,6 +1096,7 @@ function DetaurBar.UI.UpdateContentAnchors()
             if DetaurBar.UI.priceAhIntervalRow then DetaurBar.UI.priceAhIntervalRow:Hide() end
             if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Show() end
             if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+            if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
             elseif DetaurBar.UI.activePriceItemSubTab == "List" then
             if scrollFrame then scrollFrame:Show() end
             if DetaurBar.UI.listBackground then DetaurBar.UI.listBackground:Show() end
@@ -1104,6 +1110,7 @@ function DetaurBar.UI.UpdateContentAnchors()
             if DetaurBar.UI.priceAhIntervalRow then DetaurBar.UI.priceAhIntervalRow:Hide() end
             if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Hide() end
             if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+            if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
             elseif DetaurBar.UI.activePriceItemSubTab == "Recipes" then
             if scrollFrame then scrollFrame:Show() end
             if DetaurBar.UI.listBackground then DetaurBar.UI.listBackground:Show() end
@@ -1117,6 +1124,21 @@ function DetaurBar.UI.UpdateContentAnchors()
             if DetaurBar.UI.priceAhIntervalRow then DetaurBar.UI.priceAhIntervalRow:Hide() end
             if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Hide() end
             if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Show() end
+            if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
+            elseif DetaurBar.UI.activePriceItemSubTab == "Sales" then
+            if scrollFrame then scrollFrame:Show() end
+            if DetaurBar.UI.listBackground then DetaurBar.UI.listBackground:Show() end
+            scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, 50)
+            if DetaurBar.UI.priceThresholdRow then DetaurBar.UI.priceThresholdRow:Hide() end
+            if DetaurBar.UI.priceSubTabBar then DetaurBar.UI.priceSubTabBar:Hide() end
+            if DetaurBar.UI.priceGraphPanel then DetaurBar.UI.priceGraphPanel:Hide() end
+            if DetaurBar.UI.priceChartToolbar then DetaurBar.UI.priceChartToolbar:Hide() end
+            if DetaurBar.UI.priceListPanel then DetaurBar.UI.priceListPanel:Hide() end
+            if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
+            if DetaurBar.UI.priceAhIntervalRow then DetaurBar.UI.priceAhIntervalRow:Hide() end
+            if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Hide() end
+            if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+            if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Show() end
             else
             -- Fallback (News-like default layout)
             if scrollFrame then scrollFrame:Show() end
@@ -1131,6 +1153,7 @@ function DetaurBar.UI.UpdateContentAnchors()
             if DetaurBar.UI.priceAhIntervalRow then DetaurBar.UI.priceAhIntervalRow:Hide() end
             if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Hide() end
             if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+            if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
             end
     elseif activeTab == "Notes" then
         scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, 84)
@@ -1142,6 +1165,7 @@ function DetaurBar.UI.UpdateContentAnchors()
         if DetaurBar.UI.priceListPanel then DetaurBar.UI.priceListPanel:Hide() end
         if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
         if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+        if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
     else
         local peopleBottom = 50
         if activeTab == "People" and DetaurBar.UI.activePeopleSubTab == "Guild" then
@@ -1156,6 +1180,7 @@ function DetaurBar.UI.UpdateContentAnchors()
         if DetaurBar.UI.priceListPanel then DetaurBar.UI.priceListPanel:Hide() end
         if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
         if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+        if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
     end
 end
 
@@ -1471,6 +1496,13 @@ local function CreateRowFrame(index)
                 end
                 return
             end
+            if IsShiftKeyDown() and row.salesItemId then
+                local itemLink = DetaurBar.UI.GetUsableItemLink("item:" .. row.salesItemId)
+                if itemLink then
+                    HandleModifiedItemClick(itemLink)
+                end
+                return
+            end
             if IsShiftKeyDown() then
                 if row.itemCategory == "price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
                     local recipe
@@ -1584,7 +1616,26 @@ local function CreateRowFrame(index)
         self.bg:SetTexture(1.0, 0.82, 0.0, 0.1) -- Subtle gold highlight on hover
         
         -- GameTooltip hover support for item linking categories (Loot/Sell/Price)
-        if row.isReagentRow then
+        if row.salesData then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:ClearLines()
+            local d = row.salesData
+            local dName = d.name or (d.itemId and DetaurBar.UI.GetOfflineItemNameById(d.itemId)) or "?"
+            GameTooltip:AddLine(dName, 1.0, 1.0, 1.0)
+            if d.count then
+                GameTooltip:AddLine("Quantity: " .. d.count, 0.8, 0.8, 0.8)
+            end
+            if d.buyout and d.buyout > 0 then
+                GameTooltip:AddDoubleLine("Buyout:", DetaurBar.UI.FormatMoney(d.buyout), 1.0, 0.82, 0.0, 1.0, 1.0, 1.0)
+            end
+            if d.bid and d.bid > 0 then
+                GameTooltip:AddDoubleLine("Current bid:", DetaurBar.UI.FormatMoney(d.bid), 1.0, 0.82, 0.0, 1.0, 1.0, 1.0)
+            end
+            if d.itemId then
+                GameTooltip:AddLine("Shift-click to link to chat", 0.5, 0.5, 0.5)
+            end
+            GameTooltip:Show()
+        elseif row.isReagentRow then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:ClearLines()
             if row.reagentItemId then
@@ -2044,8 +2095,18 @@ function DetaurBar.UI.RefreshTasks()
     if category == "price" and DetaurBar.UI.activePriceItemSubTab == "Recipes" then
         items = DetaurBar.Data.GetItems("recipes")
     end
-    -- Filter price items by selected list (Chart or List sub-tab)
-    if category == "price" and not DetaurBar.UI.IsNewsView() and DetaurBar.UI.activePriceItemSubTab ~= "Bank" and DetaurBar.UI.activePriceItemSubTab ~= "Recipes" and DetaurBar.UI.activePriceListName then
+    -- Sales sub-tab: my current auction listings
+    if category == "price" and DetaurBar.UI.activePriceItemSubTab == "Sales" then
+        if DetaurBar.UI.salesAggregateMode then
+            items = DetaurBar.UI.GetAggregatedSalesItems() or {}
+        else
+            items = DetaurBar.UI.salesItems or {}
+        end
+        if #items == 0 then
+            items = { { isHeader = true, title = "No auctions listed" } }
+        end
+    end
+    if category == "price" and not DetaurBar.UI.IsNewsView() and DetaurBar.UI.activePriceItemSubTab ~= "Bank" and DetaurBar.UI.activePriceItemSubTab ~= "Recipes" and DetaurBar.UI.activePriceItemSubTab ~= "Sales" and DetaurBar.UI.activePriceListName then
         local filtered = {}
         for _, item in ipairs(items) do
             if DetaurBar.UI.activePriceListName == "All" then
@@ -2145,6 +2206,8 @@ function DetaurBar.UI.RefreshTasks()
         row.isReagentRow = false
         row.reagentItemId = nil
         row.reagentName = nil
+        row.salesItemId = nil
+        row.salesData = nil
         row.thresholdText:Hide()
         row.sortBtn:Hide()
         row.sortBtn.sortSection = nil
@@ -2277,7 +2340,46 @@ function DetaurBar.UI.RefreshTasks()
             row.downBtn:Hide()
             row.listCopyBtn:Hide()
 
-            if DetaurBar.UI.activePriceItemSubTab == "Recipes" then
+            if DetaurBar.UI.activePriceItemSubTab == "Sales" then
+                -- Sales sub-tab: my current auction listings (icon + name + count + price)
+                row.salesItemId = item.itemId
+                row.salesData = item
+                row.swapBtn:Hide()
+                row.deleteBtn:Hide()
+
+                local iconTexture = item.texture or (item.itemId and DetaurBar.Data.GetItemTexture(item.itemId))
+                if iconTexture then
+                    row.itemIcon:SetTexture(iconTexture)
+                    row.itemIcon:Show()
+                    row.titleText:SetPoint("LEFT", row.itemIcon, "RIGHT", 8, 0)
+                    textWidth = width - 40
+                else
+                    row.itemIcon:Hide()
+                    row.titleText:SetPoint("LEFT", row, "LEFT", 8, 0)
+                    textWidth = width - 20
+                end
+
+                local priceStr = ""
+                if item.buyout and item.buyout > 0 then
+                    priceStr = DetaurBar.UI.FormatPriceCompact(item.buyout)
+                elseif item.bid and item.bid > 0 then
+                    priceStr = DetaurBar.UI.FormatPriceCompact(item.bid) .. " (bid)"
+                elseif item.minBid and item.minBid > 0 then
+                    priceStr = DetaurBar.UI.FormatPriceCompact(item.minBid)
+                end
+
+                row.titleText:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+                if DetaurBar.UI.salesAggregateMode then
+                    local qty = item.count or 1
+                    row.titleText:SetText(qty .. "x " .. (item.name or "?") .. "  |cffffd700" .. priceStr .. "|r")
+                else
+                    local countStr = (item.count and item.count > 1) and ("  x" .. item.count) or ""
+                    row.titleText:SetText((item.name or "?") .. countStr .. "  |cffffd700" .. priceStr .. "|r")
+                end
+                local r, g, b = GetItemQualityColor(item.quality or 1)
+                row.titleText:SetTextColor(r, g, b, 1.0)
+
+            elseif DetaurBar.UI.activePriceItemSubTab == "Recipes" then
                 -- Recipe block: header (big icon + name + Min/Max thresholds + current price)
                 -- + optional framed ingredient box when expanded
                 row.swapBtn:Hide()
@@ -2762,6 +2864,8 @@ function DetaurBar.UI.UpdateInputPlaceholder()
             placeholderText:SetText("")
         elseif DetaurBar.UI.activePriceItemSubTab == "Bank" then
             placeholderText:SetText("")
+        elseif DetaurBar.UI.activePriceItemSubTab == "Sales" then
+            placeholderText:SetText("")
         elseif DetaurBar.UI.activePriceItemSubTab == "List" then
             placeholderText:SetText("Add item to list...")
         end
@@ -2829,6 +2933,7 @@ function DetaurBar.UI.SelectTab(tabName)
         if DetaurBar.UI.priceListControls then DetaurBar.UI.priceListControls:Hide() end
         if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Hide() end
         if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+        if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
         if DetaurBar.UI.alertSubTabBar then DetaurBar.UI.alertSubTabBar:Show() end
         if DetaurBar.UI.alertPanel then DetaurBar.UI.alertPanel:Show() end
         if DetaurBar.UI.alertListBackground then DetaurBar.UI.alertListBackground:Show() end
@@ -2939,6 +3044,7 @@ function DetaurBar.UI.SelectTab(tabName)
         if DetaurBar.UI.bankPanel then DetaurBar.UI.bankPanel:Hide() end
         if DetaurBar.UI.priceAhIntervalRow then DetaurBar.UI.priceAhIntervalRow:Hide() end
         if DetaurBar.UI.recipesPanel then DetaurBar.UI.recipesPanel:Hide() end
+        if DetaurBar.UI.salesPanel then DetaurBar.UI.salesPanel:Hide() end
         editBox:Show()
         addButton:Show()
         if DetaurBar.UI.alertPanel then DetaurBar.UI.alertPanel:Hide() end
