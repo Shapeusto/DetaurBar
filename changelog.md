@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-16 — Recipes: reagent price missing for gems not in the offline DB
+
+### Fixed
+- **Recipe reagents with no offline DB entry (e.g. the uncut "Dragon's Eye" gem) showed no current price** in Price > Recipes, even when the item was tracked with price history. The offline `ItemDatabase` only contains the *cut* gems (`bright/solid/bold … dragon's eye`), not the base `"dragon's eye"`, so `GetItemIdFromText(reagentName)` returned `nil` at capture time and the reagent was stored with `itemId = nil` — leaving nothing to look up the price history against.
+- **Capture fix** (`DetaurBar_UI_Recipes.lua`, `HandleRecipeLink`): the reagent item ID is now also read from `GetTradeSkillReagentItemLink(i, r)` (the client-provided link) when the offline name lookup fails, so new captures always get the correct ID.
+- **Render fix**: new helper `DetaurBar.UI.ResolveReagentItemId(reagent)` resolves the ID in order — stored `itemId` → offline DB name lookup → `GetItemInfo(name)` link parse → tracked price-list name match — and writes the resolved ID back into `reagent.itemId` so it persists. `RenderRecipeBox` and `ComputeRecipeTotals` now use it, so existing recipes self-repair (reagent row price and the "Total cost" line appear) and new captures are correct up front.
+
 ## 2026-11-15 — Price > Chart: name search input box
 
 ### Added

@@ -123,6 +123,10 @@ function DetaurBar.UI.HandleRecipeLink()
                         local rName, rIcon, rCount = GetTradeSkillReagentInfo(i, r)
                         if rName then
                             local reagentId = DetaurBar.UI.GetItemIdFromText(rName)
+                            if not reagentId and GetTradeSkillReagentItemLink then
+                                local rLink = GetTradeSkillReagentItemLink(i, r)
+                                reagentId = rLink and tonumber(rLink:match("item:(%d+)"))
+                            end
                             table.insert(reagents, {
                                 name = rName,
                                 icon = (reagentId and DetaurBar.Data.GetItemTexture(reagentId)) or rIcon,
@@ -227,6 +231,39 @@ function DetaurBar.UI.BuildThresholdLine(tracked)
     return t
 end
 
+-- Resolve a reagent's item ID: stored itemId → offline DB name lookup →
+-- GetItemInfo(name) link parse → tracked price list name match. Repairs
+-- reagent.itemId so the resolved ID persists for future renders (covers gems
+-- like "Dragon's Eye" that are absent from the offline item database).
+function DetaurBar.UI.ResolveReagentItemId(reagent)
+    if not reagent then return nil end
+    local rid = reagent.itemId
+    if not rid and reagent.name then
+        rid = DetaurBar.UI.GetItemIdFromText(reagent.name)
+    end
+    if not rid and reagent.name then
+        local _, link = GetItemInfo(reagent.name)
+        rid = link and tonumber(link:match("item:(%d+)"))
+    end
+    if not rid and reagent.name then
+        local items = DetaurBar.Data.GetItems("price")
+        for _, item in ipairs(items) do
+            local iid = DetaurBar.UI.GetItemIdFromText(item.title)
+            if iid then
+                local iname = DetaurBar.Data.GetItemName(iid)
+                if iname and iname:lower() == reagent.name:lower() then
+                    rid = iid
+                    break
+                end
+            end
+        end
+    end
+    if rid and not reagent.itemId then
+        reagent.itemId = rid
+    end
+    return rid
+end
+
 -- Sums over all reagents: min/max threshold sums (gold, count-multiplied) and
 -- total cost (copper, count-multiplied) from the latest AH price.
 -- Entries without a threshold / price are skipped from the respective sum.
@@ -235,10 +272,7 @@ function DetaurBar.UI.ComputeRecipeTotals(reagents)
     local hasMin, hasMax, hasCost = false, false, false
     if not reagents then return nil end
     for _, reagent in ipairs(reagents) do
-        local rid = reagent.itemId
-        if not rid and reagent.name then
-            rid = DetaurBar.UI.GetItemIdFromText(reagent.name)
-        end
+        local rid = DetaurBar.UI.ResolveReagentItemId(reagent)
         local count = reagent.count or 1
         local tracked = rid and DetaurBar.UI.GetItemThresholds(rid)
         if tracked then
@@ -436,10 +470,7 @@ function DetaurBar.UI.RenderRecipeBox(row, e, reagents, width, boxH)
         ing.frame:SetWidth(box:GetWidth() - 16)
         ing.frame:Show()
 
-        local rid = reagent.itemId
-        if not rid and reagent.name then
-            rid = DetaurBar.UI.GetItemIdFromText(reagent.name)
-        end
+        local rid = DetaurBar.UI.ResolveReagentItemId(reagent)
         local icon = reagent.icon
         if rid then
             local offlineIcon = DetaurBar.Data.GetItemTexture(rid)
