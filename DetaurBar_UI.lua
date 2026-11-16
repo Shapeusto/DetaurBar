@@ -2121,6 +2121,22 @@ function DetaurBar.UI.RefreshTasks()
         end
         items = filtered
     end
+    -- Chart sub-tab: name search filter (short input box in the toolbar)
+    if category == "price" and DetaurBar.UI.activePriceItemSubTab == "Chart" and not DetaurBar.UI.IsNewsView() then
+        local searchText = (DetaurBar.UI.chartSearchText or ""):match("^%s*(.-)%s*$")
+        if searchText and searchText ~= "" then
+            searchText = searchText:lower()
+            local filtered = {}
+            for _, item in ipairs(items) do
+                local itemId = DetaurBar.UI.GetItemIdFromText(item.title)
+                local name = (itemId and DetaurBar.Data.GetItemName(itemId)) or item.title
+                if name and name:lower():find(searchText, 1, true) then
+                    table.insert(filtered, item)
+                end
+            end
+            items = filtered
+        end
+    end
     -- News view: respect the AH scan filter selection (the Chart toolbar dropdown)
     if category == "price" and DetaurBar.UI.IsNewsView() then
         local settings = DetaurBar.UI.GetSettingsDB()

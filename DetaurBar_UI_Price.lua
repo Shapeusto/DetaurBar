@@ -10,6 +10,7 @@ DetaurBar.UI.selectedPriceItemId = nil
 DetaurBar.UI.activePriceListName = "Default"
 DetaurBar.UI.newsSortLowByPrice = false
 DetaurBar.UI.newsSortHighByPrice = false
+DetaurBar.UI.chartSearchText = ""
 
 -- News is no longer a separate sub-tab: it is a toggle view inside Chart.
 -- True when the Chart sub-tab is showing the News Low/High alert list.
@@ -189,6 +190,14 @@ function DetaurBar.UI.newsViewToggle:UpdateVisualState()
             DetaurBar.UI.chartOrderToggle:Show()
         end
     end
+    -- Name search box is only meaningful in the chart view
+    if DetaurBar.UI.chartSearchBox then
+        if on then
+            DetaurBar.UI.chartSearchBox:Hide()
+        else
+            DetaurBar.UI.chartSearchBox:Show()
+        end
+    end
 end
 DetaurBar.UI.newsViewToggle:SetScript("OnClick", function()
     DetaurBar.UI.newsViewActive = not DetaurBar.UI.newsViewActive
@@ -205,6 +214,45 @@ DetaurBar.UI.chartOrderToggle = CreateChartToolbarToggle(
     "Switch between threshold mode and reorder mode (up/down arrows).",
     "chartOrderMode"
 )
+DetaurBar.UI.newsViewToggle:UpdateVisualState()
+
+-- [PRICE/CHART NAME SEARCH] short input box to filter items by name
+DetaurBar.UI.chartSearchBox = CreateFrame("EditBox", "DetaurBarChartSearchBox", DetaurBar.UI.priceChartToolbar)
+DetaurBar.UI.chartSearchBox:SetSize(50, 20)
+DetaurBar.UI.chartSearchBox:SetPoint("LEFT", DetaurBar.UI.chartOrderToggle, "RIGHT", 8, 0)
+DetaurBar.UI.chartSearchBox:SetAutoFocus(false)
+DetaurBar.UI.chartSearchBox:SetMaxLetters(30)
+DetaurBar.UI.chartSearchBox:SetTextInsets(4, 4, 0, 0)
+DetaurBar.UI.chartSearchBox:SetFontObject("GameFontHighlightSmall")
+DetaurBar.UI.chartSearchBox:SetBackdrop({
+    bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 12, edgeSize = 12,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 }
+})
+DetaurBar.UI.chartSearchBox:SetBackdropColor(0, 0, 0, 0.8)
+DetaurBar.UI.chartSearchBox:SetBackdropBorderColor(0.4, 0.4, 0.4, 1.0)
+
+local chartSearchPlaceholder = DetaurBar.UI.chartSearchBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+chartSearchPlaceholder:SetPoint("LEFT", DetaurBar.UI.chartSearchBox, "LEFT", 6, 0)
+chartSearchPlaceholder:SetText("Filter")
+chartSearchPlaceholder:SetTextColor(0.5, 0.5, 0.5, 0.7)
+DetaurBar.UI.chartSearchBox.placeholder = chartSearchPlaceholder
+
+DetaurBar.UI.chartSearchBox:SetScript("OnTextChanged", function(self)
+    DetaurBar.UI.chartSearchText = self:GetText()
+    if self:GetText() == "" then
+        self.placeholder:Show()
+    else
+        self.placeholder:Hide()
+    end
+    DetaurBar.UI.RefreshTasks()
+end)
+DetaurBar.UI.chartSearchBox:SetScript("OnEscapePressed", function(self)
+    self:ClearFocus()
+end)
+DetaurBar.UI.SetSimpleTooltip(DetaurBar.UI.chartSearchBox, "Filter by name",
+    "Type part of an item name to show only matching items.")
 DetaurBar.UI.newsViewToggle:UpdateVisualState()
 
 -- [PRICE/CHART LIST DROPDOWN] right side of toolbar.

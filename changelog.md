@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-15 — Price > Chart: name search input box
+
+### Added
+- **Short search input box in the Price > Chart toolbar** (`DetaurBar.UI.chartSearchBox` in `DetaurBar_UI_Price.lua`), placed between the Order mode toggle and the list dropdown. Typing filters the Chart item list live (`OnTextChanged`), case-insensitively, matching against the item name resolved offline via `DetaurBar.Data.GetItemName(itemId)` (fallback to the raw title). e.g. `nor` shows only "Northern Spices" and similar.
+- Placeholder "Filter" + tooltip; the box hides automatically in News view (same as the Order mode toggle, via `newsViewToggle:UpdateVisualState`).
+- Filter state is runtime-only (`DetaurBar.UI.chartSearchText`); the filter is applied in `RefreshTasks` (`DetaurBar_UI.lua`) only for the non-news Chart view, so News/Bank/List/Recipes/Sales are unaffected.
+
 ## 2026-11-15 — Price > Sales sub-tab (my auctions) + group-by-item toggle
 
 ### Added
