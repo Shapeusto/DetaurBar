@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-16 — People > Guild: prune members who left the guild
+
+### Fixed
+- **Members who left the guild (kicked / quit) kept showing in People > Guild** with their "days" counter. The guild member cache (`DetaurBarDB.people.guildMembers`) is persisted and was only reset when the guild name changed; members absent from a freshly-loaded roster were just marked `online = false` instead of being removed, so ex-members lingered forever. `GetGuildMembers` (`DetaurBar_Data.lua`) now drops cached members that are not in the current roster **once the roster is fully loaded** (`GetNumGuildMembers() > 0` and no `GetGuildRosterInfo` entry returned `nil`), while still keeping offline members visible during partial roster loads.
+
 ## 2026-11-16 — Recipes: reagent price missing for gems not in the offline DB
 
 ### Fixed

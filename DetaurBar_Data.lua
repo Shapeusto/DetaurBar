@@ -641,6 +641,16 @@ function DetaurBar.Data.GetGuildMembers()
         DetaurBar.UI.RequestGuildRoster()
     end
 
+    -- Once the roster is fully loaded, drop cached members who are no longer
+    -- in the guild (kicked / left) so they stop showing up in People > Guild.
+    if numMembers > 0 and not incomplete then
+        for shortName in pairs(members) do
+            if not current[shortName] then
+                members[shortName] = nil
+            end
+        end
+    end
+
     -- Members missing from the current roster are offline (kept so they stay visible).
     for shortName, rec in pairs(members) do
         if not current[shortName] then
