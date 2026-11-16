@@ -1,6 +1,12 @@
 # Project Context: WOTLK WoW Addon (Warmane Private Server)
 You are a code assistant specialized in World of Warcraft addon development for the legacy Wrath of the Lich King client.
 
+## Editing workflow (minimize context cost)
+- **grep first, read only the target region.** Never read a whole file to make a small change. `grep` for the function/symbol, then read only ~80–150 lines around the match.
+- Use the **Project Map** section below to jump straight to the right file/function.
+- `changelog.md` holds recent entries; older ones live in `CHANGELOG_ARCHIVE.md`. Read only the top of `changelog.md` to match style.
+- Big files: `DetaurBar_UI.lua` (~3200 lines), `DetaurBar_UI_Price.lua` (~1500), `DetaurBar_Data.lua` (~1050), `DetaurBar_UI_Settings.lua` (~1800).
+
 ## Environment Details:
 - Target Server: Warmane (Icecrown realm)
 - Client Version: Patch 3.3.5a (Build 12340) - NOT retail, NOT Wrath Classic.
@@ -55,7 +61,7 @@ You are a code assistant specialized in World of Warcraft addon development for 
 | `DetaurBar_UI_Todo.lua` | Todo sub-tabs (Day/Week/Month) + SelectTodoSubTab |
 | `DetaurBar_UI_Notes.lua` | Notes sub-tabs (General/War/Guild) + drag-to-move + SelectNotesSubTab |
 | `DetaurBar_UI_Loot.lua` | Loot sub-tabs (Add/Delete) + deleteAllGraysCheckbox + SelectLootSubTab |
-| `DetaurBar_UI_Price.lua` | Price item sub-tabs (Chart/Bank/List/Recipes + News view toggle), graph panel, threshold row, AH interval, price sub-tabs, bank grid/scan, all price functions |
+| `DetaurBar_UI_Price.lua` | Price item sub-tabs (Chart/Bank/List/Recipes/Sales + News view toggle), graph panel, threshold row, AH interval, price sub-tabs, bank grid/scan, Sales (my auctions), chart name search, all price functions |
 | `DetaurBar_UI_Recipes.lua` | Price > Recipes sub-tab: profession dropdown, recipe link input, reagent capture, expand/collapse recipe rows |
 | `DetaurBar_UI_Settings.lua` | Alert panel (Dung/Raid/WG/Random/Enemy/Buffs/Item sub-tabs, flash alerts, flash frames) |
 | `DetaurBar_UI_Buffs.lua` | Buffs tracking: cooldown expiry alerts, stacking buff change alerts, center-screen icon display |
@@ -70,6 +76,54 @@ You are a code assistant specialized in World of Warcraft addon development for 
 | `DetaurIDFinder.lua` | Dev helper: `/detaurid scan` to find item IDs in-game |
 | `parse_itemcache.py` | Generates ItemDatabase from WoW client cache files |
 
+## Project Map (function index)
+Line numbers are approximate — always re-grep before editing.
+
+### `DetaurBar_UI.lua` (main UI, ~3234 lines)
+- `RebuildSettingsMenuCheckboxes` 108 · `CreateSettingsMenuPanel` 378 · `CreateArmorIconPicker` 502
+- `ToggleSettingsMenu` 581 · `GetItemIdFromText` 687 · `GetOfflineItemNameById` 705 · `GetUsableItemLink` 727 · `GetItemThresholds` 772
+- `UpdateTabAnchors` 857 · `UpdateContentAnchors` 940
+- `CreateRowFrame` (row factory + row handlers) 1351 · `RefreshTasks` (main render loop) 2070
+- `UpdateInputPlaceholder` 2863 · `SelectTab` 2906 · `AddNewItem` 3093 · `OnResize` 3188 · `Initialize` 3223
+
+### `DetaurBar_UI_Price.lua` (~1532 lines)
+- `IsNewsView` 17 · `newsViewToggle:UpdateVisualState` 175 · `InitChartListDropdown` 262
+- `UpdateSalesSummary` 567 · `RefreshSalesList` 582 · `GetAggregatedSalesItems` 632
+- `SelectPriceItemSubTab` 754 · `UpdateThresholdRow` 839 · `SavePriceThreshold` 912 · `ClearPriceThreshold` 936
+- `ShowPriceListPanel` 1104 · `BuildBankDisplayList` 1310 · `UpdateBankGrid` 1342 · `ScanBankItems` 1389
+
+### `DetaurBar_UI_Recipes.lua` (~584 lines)
+- `HandleRecipeLink` (reagent capture) 61 · `GetLatestPrice` 188 · `FormatPriceCompact` 203
+- `BuildThresholdLine` 220 · `ResolveReagentItemId` 238 · `ComputeRecipeTotals` 270 · `RenderRecipeBox` 455
+
+### `DetaurBar_Data.lua` (~1054 lines)
+- `InitializeDB` 15 · `GetItems` 529 · `GetGuildMembers` 592
+- `AddItem` 689 · `DeleteItem` 705 · `AddRecipe` 719 · `DeleteRecipe` 728
+- `SavePricePoint` 778 · `GetPriceHistory` 788 · `GetBuySellHistory` 795 · `RecordBuyTransaction` 821 · `RecordSellTransaction` 847
+- `GetItemName` 909 · `GetItemTexture` 920
+
+### `DetaurBar_Core.lua` (~811 lines)
+- Events registered at top; `OnEvent` handler ~143 (re-grep)
+- `ScanMailboxForSells` 63 · `ShowMindControlAlert` 329 · `AutoSellAndRepair` 384 · `OnLootOpened` 423 · `OnBagUpdate` 449 · `AppendPriceInfoToTooltip` 783
+
+### `DetaurBar_AHScan.lua` (~408 lines)
+- `StartScan` 307 · `OnResults` 346
+
+### `DetaurBar_UI_Graph.lua` (~408 lines)
+- `FormatMoney` 71 · `FormatGold` 88 · `ClearGraphObjects` 98 · `DrawGfLine` 161 · `DrawPriceGraph` 197
+
+### Other modules
+- `DetaurBar_UI_People.lua`: `RequestGuildRoster` 82 · `SelectPeopleSubTab` 92 · `ShowEnemyNoteDialog` 156
+- `DetaurBar_UI_Notes.lua`: `RebuildNotesSubTabs` 81 · `SelectNotesSubTab` 249
+- `DetaurBar_UI_Loot.lua`: `SelectLootSubTab` 85
+- `DetaurBar_UI_Settings.lua`: `SelectAlertSubTab` 1513 · `UpdateAlertPanel` 1541 · `SaveSettings` 1790
+- `DetaurBar_UI_Todo.lua`: `SelectTodoSubTab` 70
+- `DetaurBar_Alerts.lua`: `DoFlashWithStyle` 100 · `StartDungeonFlash` 185
+- `DetaurBar_UI_Buffs.lua`: `ShowAlert` 46 · `OnSlotChanged` 125
+- `DetaurBar_UI_Debuffs.lua`: `OnCombatLogEvent` 123
+- `DetaurBar_UI_Enemy.lua`: `UpdateMonitor` 403 · `Initialize` 580
+- `DetaurBar_Minimap.lua`: `UpdateMinimapPosition` 25
+
 ## Tab Structure
 
 The addon has 4 main tabs: **Note**, **Loot**, **Price**, **Alert**
@@ -79,7 +133,7 @@ The addon has 4 main tabs: **Note**, **Loot**, **Price**, **Alert**
 - Panel has 4 sub-tabs: **Loot**, **Alert**, **Price**, **Various**
 - **Settings > Loot**: 2 checkboxes (Add, Delete) — default both checked, unchecking hides the corresponding sub-tab from the Loot tab
 - **Settings > Alert**: 9 checkboxes (Dung, Raid, WG, Arena, Random, Enemy, Buffs, Debuffs, Item) — default all checked, unchecking hides the corresponding sub-tab from the Settings/Alert tab
-- **Settings > Price**: 4 checkboxes (Chart, List, Bank, Recipes) — default all checked, unchecking hides the corresponding sub-tab from the Price tab. Below them a divider (`UI-FriendsFrame-OnlineDivider`), then the **Scan auction house** checkbox (`DetaurBarDB.settings.ahScanningEnabled`)
+- **Settings > Price**: 5 checkboxes (Chart, List, Bank, Recipes, Sales) — default all checked, unchecking hides the corresponding sub-tab from the Price tab. Below them a divider (`UI-FriendsFrame-OnlineDivider`), then the **Scan auction house** checkbox (`DetaurBarDB.settings.ahScanningEnabled`)
 - **Settings > Various**: 3 checkboxes (Autosell junk and autorepair, Show alerts in chat, Ignore Yell) — persistent v `DetaurBarDB.settings.*`. Below a divider (`UI-FriendsFrame-OnlineDivider`): **Show armor** checkbox (`showArmorEnabled`), then 4 armor-type rows (Mail/Plate/Cloth/Leather, each `armorShow<Type>` checkbox + clickable icon button opening the armor icon picker `armorIcons[type]`). When **Show armor** is on, armor icons are drawn above EVERY visible enemy player nameplate (no targeting needed, no separate mode checkbox)
 - State stored in `DetaurBarDB.settings.lootSubTabsVisible`, `DetaurBarDB.settings.priceSubTabsVisible`, and `DetaurBarDB.settings.alertSubTabsVisible`
 - Toggle via gear button; closes on tab switch
@@ -104,9 +158,9 @@ The addon has 4 main tabs: **Note**, **Loot**, **Price**, **Alert**
 
 ### Price tab
 - SavedVariable: `DetaurBarDB.price` (list of tracked items)
-- SavedVariable: `DetaurBarDB.priceHistory[itemId][timestampStr] = copperPerItem`
+- SavedVariable: `DetaurBarDB.priceHistory[itemId:faction][timestampStr] = copperPerItem` (key is `itemId:faction`, e.g. `"36902:Horde"`)
 - Category string: `"price"`
-- **Four sub-tabs: Chart / Bank / List / Recipes** (News is no longer a sub-tab — see below)
+- **Five sub-tabs: Chart / Bank / List / Recipes / Sales** (News is no longer a sub-tab — see below)
 - **Chart sub-tab** has TWO views toggled by the **News icon** in the toolbar (`DetaurBar.UI.newsViewToggle`, icon `INV_Jewelcrafting_Dragonseye03`, state `DetaurBar.UI.newsViewActive`):
   - **Chart view** (default): Full tracking with threshold management, order mode toggle. Split layout: scrollable item list, threshold row, time filters, graph panel (120px).
   - **News view** (toggle icon active): Auto-populated alert list (items below low threshold / above high threshold). **Clicking an item row jumps to the Chart view with that item's graph open** (sets `expandedPriceItemId`, switches `newsViewActive` off, forces `chartGraphVisible = true`, selects it in the threshold row, calls `SelectPriceItemSubTab("Chart")`); header rows are ignored.
@@ -119,7 +173,7 @@ The addon has 4 main tabs: **Note**, **Loot**, **Price**, **Alert**
   - Items with thresholds show `[Xg]` next to name
   - Sub-tab bar: **Daily**, **Weekly**, **Monthly**, **Yearly**
   - Graph: dot-stepping lines, 3 X/Y axis labels
-  - **Toolbar icons** (left side): News view toggle + Order mode toggle (Graph / Threshold / Buy-Sell toggles were removed)
+  - **Toolbar icons** (left side): News view toggle + Order mode toggle + name search input box (Graph / Threshold / Buy-Sell toggles were removed). The search box (`DetaurBar.UI.chartSearchBox`) filters the Chart item list live by name, case-insensitively (`DetaurBar.UI.chartSearchText`, runtime-only).
 - **List selector dropdown** (right side of toolbar, `DetaurBar.UI.chartListDropdown`): this is the **single list filter** — it filters the item list in Chart view AND selects which lists the AH scan includes AND what News view shows. Options: `All` (everything), `Default` (items without a list), or one specific list. Stored in `DetaurBarDB.settings.scanFilterList`; `activePriceListName` is synced to it when entering the Chart sub-tab. (The separate "AH scan filter" bar with its own dropdown + News Display Mode toggle was removed — News always respects this dropdown.)
 - **Bank sub-tab**: Scans bags, personal bank, and guild bank for items with count ≥ threshold
   - Threshold input box (numeric) at top — changing threshold instantly refilters
@@ -137,9 +191,10 @@ The addon has 4 main tabs: **Note**, **Loot**, **Price**, **Alert**
   - **Recipe link input**: shift-click a recipe from the open profession book (TradeSkill window) into the input box and press Enter. The recipe is matched by name against the open profession window and its icon + reagents are captured at link time (`GetTradeSkillReagentInfo`); the book never needs to be open again.
     - 3.3.5a gotchas: `GetTradeSkillInfo(i)` returns `name, tradeType, numAvailable, isExpanded` — the 2nd return is `"header"`/`"rank"`, NOT a texture. **Collapsed subclass headers hide their recipes from `GetNumTradeSkills`/`GetTradeSkillInfo`**, and the "Have Materials" filter (`TradeSkillOnlyShowMakeable`) hides un-craftable recipes. Before scanning, expand all collapsed headers (`ExpandTradeSkillSubClass(i)`) and temporarily disable the Have Materials filter, then restore both after. Match recipes robustly by item ID via `GetTradeSkillItemLink(i)` (`item:(\d+)`) falling back to name match.
   - Click a recipe row = expand/collapse its reagents under the recipe name; delete (X) removes the recipe.
-  - DB: `DetaurBarDB.recipes` (list of `{ id, name, profession, icon, itemId, reagents = { {name, icon, count, itemId} }, created }`), helpers `DetaurBar.Data.AddRecipe` / `DeleteRecipe`. `itemId` is the crafted item ID parsed from the recipe link; reagent `itemId` is resolved offline via `DetaurBar.UI.GetItemIdFromText`. Icons are resolved offline via `DetaurBar.Data.GetItemTexture(itemId)` (NOT `GetTradeSkillInfo` texture, which is wrong in 3.3.5a).
+  - DB: `DetaurBarDB.recipes` (list of `{ id, name, profession, icon, itemId, reagents = { {name, icon, count, itemId} }, created }`), helpers `DetaurBar.Data.AddRecipe` / `DeleteRecipe`. `itemId` is the crafted item ID parsed from the recipe link; reagent `itemId` is captured via `GetTradeSkillReagentItemLink(i, r)` (fallback `DetaurBar.UI.GetItemIdFromText`), and repaired at render by `DetaurBar.UI.ResolveReagentItemId` (stored → offline DB → `GetItemInfo(name)` → price-list name match). Icons are resolved offline via `DetaurBar.Data.GetItemTexture(itemId)` (NOT `GetTradeSkillInfo` texture, which is wrong in 3.3.5a).
   - Expanding a recipe inserts one sub-row per reagent (indented icon + `countx name`); clicking a reagent row links it to chat; shift-click on a recipe row links the crafted item.
   - Recipe and reagent rows show a very small right-aligned threshold badge (`LOW xg` red / `HIGH xg` green) when the item is tracked in the Price list and has `threshold`/`thresholdHigh` set (`DetaurBar.UI.GetItemThresholdText(itemId)`).
+- **Sales sub-tab**: Shows your current auction house listings (icon, name, quantity, buyout/bid price), read from the owned-auction list (`GetNumAuctionItems("owner")` / `GetAuctionItemInfo("owner", i)`; item ID from `GetAuctionItemLink("owner", i)`). Persisted to `DetaurBarDB.salesCache` so the list survives leaving the AH and reload; refreshed on `AUCTION_OWNED_LIST_UPDATE` and `AUCTION_HOUSE_SHOW`. Header row has a **Refresh** button, a summary (auction count + total buyout), and a **"Group by item" toggle** (icon `INV_Jewelcrafting_Dragonseye03`, runtime state `DetaurBar.UI.salesAggregateMode`) that switches between listing every auction individually and grouping identical items with total count + total buyout (e.g. `10x Earthroot  20G 2S`).
 - AH auto-scan: every N minutes when AH opened (page 0 only), configurable in Price > Chart (News view)
 
 ### Alert tab
@@ -181,9 +236,10 @@ DetaurBarDB = {
     loot = {},
     sell = {},          -- legacy, may still have data
     bankCache = { [itemId] = { personal = count, bank = count, guildbank = count } },   -- Price > Bank scan cache (per-source counts)
+    salesCache = { { id, itemId, name, texture, count, minBid, buyout, bid, quality }, ... },   -- Price > Sales: my current AH listings (persisted)
     price = {},         -- list of tracked items (same format as buy)
     priceHistory = {
-        [itemId] = {
+        ["36902:Horde"] = {            -- key is itemId:faction
             ["1749916409"] = 329000,   -- unix timestamp string = copper per item
         }
     },
@@ -201,7 +257,7 @@ DetaurBarDB = {
         scanFilterList = "All",  -- "All" | "Default" | "<list name>" — single list filter (Chart toolbar dropdown): filters the Chart list AND selects the AH scan lists AND what News view shows
         newsViewActive = false,  -- runtime only (not persisted): Chart sub-tab shows News view when true
         lootSubTabsVisible = { Add = true, Delete = true },
-        priceSubTabsVisible = { Chart = true, Bank = true, List = true, Recipes = true },
+        priceSubTabsVisible = { Chart = true, Bank = true, List = true, Recipes = true, Sales = true },
         alertSubTabsVisible = { Dung = true, Raid = true, WG = true, Arena = true, Random = true, Enemy = true, Buffs = true, Debuffs = true, Item = true },
         wgAlertsEnabled = true,
         wgShowTimeOnEnemyTracker = false,
