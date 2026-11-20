@@ -28,6 +28,8 @@ local scanTotal = 0
 -- Current item state
 local scanCurrentItemId = nil
 local scanCurrentName = nil
+local scanCurrentClass = 0
+local scanCurrentSubclass = 0
 local scanCurrentPage = 0
 
 -- Flags set by OnResults, consumed by OnUpdate
@@ -40,6 +42,43 @@ local scanQueryTime = 0
 local QUERY_TIMEOUT = 5
 local lastScanTime = 0
 local MAX_PAGES = 10
+
+--------------------------------------------------------------------------------
+-- Auction class/subclass mapping
+-- The AH name filter is a substring match, so a generic name like "Runecloth"
+-- also returns every "Runecloth Belt/Tunic/Bolt..." listing and the plain item
+-- drops off page 0. Narrowing the query by the item's class+subclass keeps the
+-- exact item on the first page. Localization-safe (same approach as Auctionator).
+--------------------------------------------------------------------------------
+
+local auctionClassesCache
+local auctionSubClassesCache = {}
+
+local function SameText(a, b)
+    return a ~= nil and b ~= nil and string.lower(a) == string.lower(b)
+end
+
+local function GetAuctionClassIndex(itemType)
+    if not itemType then return 0 end
+    if not auctionClassesCache then
+        auctionClassesCache = { GetAuctionItemClasses() }
+    end
+    for idx, classType in pairs(auctionClassesCache) do
+        if SameText(classType, itemType) then return idx end
+    end
+    return 0
+end
+
+local function GetAuctionSubclassIndex(classIndex, itemSubType)
+    if not itemSubType or classIndex == 0 then return 0 end
+    if not auctionSubClassesCache[classIndex] then
+        auctionSubClassesCache[classIndex] = { GetAuctionItemSubClasses(classIndex) }
+    end
+    for idx, subType in pairs(auctionSubClassesCache[classIndex]) do
+        if SameText(subType, itemSubType) then return idx end
+    end
+    return 0
+end
 
 --------------------------------------------------------------------------------
 -- Settings helpers
@@ -193,6 +232,12 @@ end
 local function StartItemQuery(itemId)
     scanCurrentItemId = itemId
     scanCurrentName = DetaurBar.Data.GetItemName(itemId) or ("ID:" .. itemId)
+    local _, _, _, _, _, itemType, itemSubType = GetItemInfo(itemId)
+    if not itemType then
+        _, _, _, _, _, itemType, itemSubType = GetItemInfo("item:" .. itemId .. ":0:0:0:0:0:0:0")
+    end
+    scanCurrentClass = GetAuctionClassIndex(itemType)
+    scanCurrentSubclass = GetAuctionSubclassIndex(scanCurrentClass, itemSubType)
     scanCurrentPage = 0
     scanNeedsNextPage = false
     scanItemComplete = false
@@ -200,7 +245,7 @@ local function StartItemQuery(itemId)
     scanQueryTime = GetTime()
     UpdateScanProgress()
     -- signature: QueryAuctionItems(name, minLvl, maxLvl, invType, class, subclass, page, usable, quality, getAll)
-    QueryAuctionItems(scanCurrentName, nil, nil, 0, 0, 0, scanCurrentPage, false, 0)
+    QueryAuctionItems(scanCurrentName, nil, nil, 0, scanCurrentClass, scanCurrentSubclass, scanCurrentPage, false, 0)
 end
 
 --------------------------------------------------------------------------------
@@ -213,7 +258,7 @@ local function QueryNextPage()
     scanQueryTime = GetTime()
     UpdateScanProgress()
     -- signature: QueryAuctionItems(name, minLvl, maxLvl, invType, class, subclass, page, usable, quality, getAll)
-    QueryAuctionItems(scanCurrentName, nil, nil, 0, 0, 0, scanCurrentPage, false, 0)
+    QueryAuctionItems(scanCurrentName, nil, nil, 0, scanCurrentClass, scanCurrentSubclass, scanCurrentPage, false, 0)
 end
 
 --------------------------------------------------------------------------------
@@ -227,6 +272,8 @@ local function AdvanceToNextItem()
     end
     scanCurrentItemId = nil
     scanCurrentName = nil
+    scanCurrentClass = 0
+    scanCurrentSubclass = 0
     scanCurrentPage = 0
     scanNeedsNextPage = false
     scanItemComplete = false
@@ -252,6 +299,8 @@ scanFrame:SetScript("OnUpdate", function(self)
         end
         scanQueue = {}
         scanCurrentItemId = nil
+        scanCurrentClass = 0
+        scanCurrentSubclass = 0
         lastScanTime = 0
         HideScanStatus()
         self:Hide()

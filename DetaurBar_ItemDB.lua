@@ -21715,14 +21715,17 @@ DetaurBar.Data.ItemIcons = {
     
     -- WotLK Ores
     [36909] = "Interface\\Icons\\INV_Ore_Cobalt",
-    [36910] = "Interface\\Icons\\INV_Ore_Saronite",
-    [36912] = "Interface\\Icons\\INV_Ore_Titanium",
+    [36910] = "Interface\\Icons\\INV_Ore_Platinum_01",
+    [36912] = "Interface\\Icons\\INV_Ore_Saronite_01",
     
     -- WotLK Bars
-    [36913] = "Interface\\Icons\\INV_Ingot_Saronite",
+    [36913] = "Interface\\Icons\\INV_Ingot_Yoggthorite",
     [36916] = "Interface\\Icons\\INV_Ingot_Cobalt",
-    [41163] = "Interface\\Icons\\INV_Ingot_Titanium",
+    [41163] = "Interface\\Icons\\INV_Ingot_Platinum",
     [37663] = "Interface\\Icons\\INV_Ingot_Titansteel",
+
+    -- Miscellaneous (verified on Warmane)
+    [20404] = "Interface\\Icons\\INV_Misc_Note_06",
     
     -- WotLK Gems (verified on Warmane via /detaurid icon)
     [36917] = "Interface\\Icons\\INV_Jewelcrafting_Gem_12",
@@ -21802,6 +21805,14 @@ DetaurBar.Data.ItemIcons = {
     [41808] = "Interface\\Icons\\INV_Misc_Fish_01",
     [41807] = "Interface\\Icons\\INV_Misc_Fish_02",
 }
+
+-- Warmane-verified entries missing from the WDB cache snapshot. Kept outside the
+-- generated ItemDatabase block so re-running parse_itemcache.py does not drop them.
+-- Sources: client item links captured by Enchantrix / Auctioneer (server data).
+DetaurBar.Data.ItemDatabase["cobalt ore"] = 36909
+DetaurBar.Data.ItemDatabase["titanium ore"] = 36910
+DetaurBar.Data.ItemDatabase["saronite ore"] = 36912
+DetaurBar.Data.ItemDatabase["encrypted twilight text"] = 20404
 
 -- Build reverse lookup table (ID -> name) for deterministic item name lookup
 DetaurBar.Data.ItemDatabaseReverse = {}

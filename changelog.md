@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-11-19 — AH scan: items whose name matches many others (e.g. Runecloth) now found on page 0
+
+### Fixed
+- **Tracked items were getting no new price points even though scans ran** — most visibly `Runecloth` (`14047`) stuck at its last record. The scan queries the AH by item *name*, and the 3.3.5a name filter is a substring match, so `"Runecloth"` also returns every `Runecloth Belt/Tunic/Robe/Bolt…` listing. The plain item ended up ~10 pages deep, beyond `MAX_PAGES` (and page >0 is unreliable with Auctioneer), so `OnResults` never matched link ID `14047` and nothing was saved.
+- The scan now narrows each query by the item's **class + subclass** (`DetaurBar_AHScan.lua`): `StartItemQuery` reads `itemType`/`itemSubType` from `GetItemInfo(itemId)` and maps them to the auction class/subclass indices via `GetAuctionItemClasses()` / `GetAuctionItemSubClasses()` (localization-safe, same technique as Auctionator). The indices are passed as the `class`/`subclass` arguments of `QueryAuctionItems` in both `StartItemQuery` and `QueryNextPage`. For `Runecloth` this yields `Trade Goods`/`Cloth`, dropping all the tailoring gear so the actual cloth sits on page 0.
+- Falls back to `0,0` (previous broad behaviour) when the item is not yet in the client cache, so nothing else changes. `MAX_PAGES` and the auto-scan setting were left untouched.
+
+## 2026-11-17 — Wrong/missing item icons (Titanium Bar, Saronite Ore, Encrypted Twilight Text)
+
+### Fixed
+- **Titanium Bar (`41163`) showed the Volatile Rum icon.** The hand-written `ItemIcons` path `INV_Ingot_Titanium` does not exist in 3.3.5a, so `SetTexture` failed and the recycled row kept the previous item's texture. Correct server-verified paths: Titanium Bar `INV_Ingot_Platinum`, Saronite Ore (`36912`) `INV_Ore_Saronite_01`, Titanium Ore (`36910`) `INV_Ore_Platinum_01`, Saronite Bar (`36913`) `INV_Ingot_Yoggthorite`.
+- **`36912` had no name or icon** because `"saronite ore"` was missing from the offline DB and its `ItemIcons` entry was wrong (it pointed at the Titanium Ore icon). Added the server-verified names `"cobalt ore"` (`36909`), `"titanium ore"` (`36910`), `"saronite ore"` (`36912`) and `"encrypted twilight text"` (`20404`) in a supplement block placed **outside** the generated `ItemDatabase` so `parse_itemcache.py` cannot drop them; added the Encrypted Twilight Text icon (`INV_Misc_Note_06`).
+- **`DetaurBar.Data.GetItemTexture` now prefers `DetaurBarDB.iconCache` → `GetItemInfo` (both id and full-link query) → offline `ItemIcons`**, so the client/server texture always wins over the hand-maintained table; the corrected `ItemIcons` paths are used only while the item is not cached.
+- The Price Chart, Price News view and the Chart threshold row all use `GetItemName`/`GetItemTexture` plus the stored `itemName`/link name, so these items show their name even before the server replies.
+
+## 2026-11-17 — Price > Chart: row shows only the numeric ID (no name/icon)
+
+### Fixed
+- **A tracked item in Price > Chart (e.g. `36912`) rendered as a bare number with no icon**, although its threshold and graph worked. The Chart row resolved the name with `GetOfflineItemNameById` and, when that failed, a single bare `GetItemInfo(id)`; it also required `itemName and itemTexture` to render. For IDs missing from the offline `ItemDatabase` (36912 only exists in `ItemIcons`) both lookups can return `nil` in 3.3.5a, so the row fell back to the ID.
+- The Chart row now uses `DetaurBar.Data.GetItemName` (offline DB → persistent `itemNameCache` → `GetItemInfo(id)` → `GetItemInfo("item:ID:0:0:0:0:0:0:0")`) and `DetaurBar.Data.GetItemTexture` (static `ItemIcons` → `iconCache` → full-link query), writes the resolved name back to the entry, and renders the name even if the texture is missing (question-mark fallback). The fallback branch also forces the full-link query. (`DetaurBar_UI.lua` Price Chart branch)
+
+## 2026-11-17 — Loot: item names no longer lost (rows showed only an item ID)
+
+### Fixed
+- **Some items in Loot > Add / Delete (and Sell / Price) showed only their numeric ID** after the client's item cache was cleared. The addon resolves a name from the offline `ItemDatabase` or from `GetItemInfo`; when neither knows the ID it fell back to printing `2xxxx`. Two problems caused this:
+  - Adding an item through a shift-clicked link / drag stored only `"item:ID"`, discarding the name that was already present in the link, so the name was gone forever once the client cache no longer had the item.
+  - The loot row only queried the server with a bare `GetItemInfo(id)`, which in 3.3.5a can return `nil` for uncached items without fetching them; and the name was only read from the offline DB.
+- **Name is now persisted** (`DetaurBarDB.itemNameCache[itemId]`, plus a per-entry `item.itemName` written by `AddNewItem` / `OnReceiveDragHandler`) whenever a link is added or a name is resolved, so it survives `/reload` and cache clears.
+- **Robust resolution on render**: offline DB → saved name → `GetItemInfo(id)` → `GetItemInfo("item:ID:0:0:0:0:0:0:0")` (full link forces the server request). Resolved names are written back to the cache automatically.
+- Rows now render the name even when the icon texture is unavailable (question-mark fallback) instead of falling back to the ID.
+- `DetaurBar.Data.GetItemName` / `GetItemTexture` also use the full-link query and populate the persistent caches.
+
 ## 2026-11-16 — People > Guild: prune members who left the guild
 
 ### Fixed

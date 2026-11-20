@@ -806,7 +806,15 @@ local function OnReceiveDragHandler()
         end
         if category == "loot_add" or category == "loot_delete" or category == "sell" or category == "price" then
             local title = itemLink or ("item:" .. itemId)
+            local linkName = itemLink and itemLink:match("|h%[(.-)%]|h")
             local newItem = DetaurBar.Data.AddItem(category, title)
+            -- Remember the name from the link so it is not lost if the offline
+            -- DB lacks this ID and the client item cache is cleared later.
+            if newItem and itemId and linkName then
+                DetaurBarDB.itemNameCache = DetaurBarDB.itemNameCache or {}
+                DetaurBarDB.itemNameCache[itemId] = linkName
+                newItem.itemName = linkName
+            end
             if newItem and category == "price" and DetaurBar.UI.IsNewsView() then
                 newItem.frequent = true
             end
@@ -2483,21 +2491,15 @@ function DetaurBar.UI.RefreshTasks()
                 local itemName, itemTexture, itemRarity
                 local itemId = DetaurBar.UI.GetItemIdFromText(item.title)
                 if itemId then
-                    itemName = DetaurBar.UI.GetOfflineItemNameById(itemId)
-                    if not itemName then
-                        itemName, _, itemRarity, _, _, _, _, _, _, itemTexture = GetItemInfo(itemId)
-                    else
-                        itemRarity = 1
-                        itemTexture = DetaurBar.Data.GetItemTexture(itemId)
-                        if not itemTexture then
-                            local _, _, sr, _, _, _, _, _, _, st = GetItemInfo(itemId)
-                            itemTexture = st
-                            if sr then itemRarity = sr end
-                        end
+                    itemName = item.itemName
+                        or (item.title and item.title:match("|h%[(.-)%]|h"))
+                        or DetaurBar.Data.GetItemName(itemId)
+                    if itemName then
+                        item.itemName = itemName
+                        local _, _, serverRarity = GetItemInfo(itemId)
+                        itemRarity = serverRarity or 1
                     end
-                    if not itemTexture then
-                        itemTexture = DetaurBar.Data.GetItemTexture(itemId)
-                    end
+                    itemTexture = DetaurBar.Data.GetItemTexture(itemId)
                 end
                 
                 local priceText = "0g"
@@ -2521,8 +2523,8 @@ function DetaurBar.UI.RefreshTasks()
                     end
                 end
                 
-                if itemName and itemTexture then
-                    row.itemIcon:SetTexture(itemTexture)
+                if itemName then
+                    row.itemIcon:SetTexture(itemTexture or "Interface\\Icons\\INV_Misc_QuestionMark")
                     row.itemIcon:Show()
                     textWidth = width - 120
                     row.titleText:SetPoint("LEFT", row.itemIcon, "RIGHT", 8, 0)
@@ -2537,7 +2539,7 @@ function DetaurBar.UI.RefreshTasks()
                     row.titleText:SetPoint("RIGHT", row.deleteBtn, "LEFT", -8, 0)
                     if itemId then
                         GetItemInfo(itemId)
-                        GetItemInfo("item:" .. itemId)
+                        GetItemInfo("item:" .. itemId .. ":0:0:0:0:0:0:0")
                         local offlineLink = DetaurBar.UI.BuildOfflineItemLink(itemId)
                         if offlineLink then
                             row.titleText:SetText(offlineLink .. "  |cffffd700" .. priceText .. "|r")
@@ -2581,22 +2583,17 @@ function DetaurBar.UI.RefreshTasks()
                 local itemName, itemTexture, itemRarity
                 local itemId = DetaurBar.UI.GetItemIdFromText(item.title)
                 if itemId then
-                    itemName = DetaurBar.UI.GetOfflineItemNameById(itemId)
-                    if not itemName then
-                        itemName, _, itemRarity, _, _, _, _, _, _, itemTexture = GetItemInfo(itemId)
-                    else
-                        itemRarity = 1
-                        itemTexture = DetaurBar.Data.GetItemTexture(itemId)
-                        if not itemTexture then
-                            local _, _, sr, _, _, _, _, _, _, st = GetItemInfo(itemId)
-                            itemTexture = st
-                            if sr then itemRarity = sr end
-                        end
+                    -- offline DB -> persisted name cache -> GetItemInfo (full link forces
+                    -- the server request for ids that are not cached in 3.3.5a)
+                    itemName = item.itemName
+                        or (item.title and item.title:match("|h%[(.-)%]|h"))
+                        or DetaurBar.Data.GetItemName(itemId)
+                    if itemName then
+                        item.itemName = itemName
+                        local _, _, serverRarity = GetItemInfo(itemId)
+                        itemRarity = serverRarity or 1
                     end
-                    -- Fallback: try offline texture when name/GetItemInfo failed
-                    if not itemTexture then
-                        itemTexture = DetaurBar.Data.GetItemTexture(itemId)
-                    end
+                    itemTexture = DetaurBar.Data.GetItemTexture(itemId)
                 end
 
                 local rightAnchor = orderMode and row.downBtn or row.deleteBtn
@@ -2612,8 +2609,8 @@ function DetaurBar.UI.RefreshTasks()
                     thresholdHighText = " |cffff8000[" .. item.thresholdHigh .. "g]|r"
                 end
 
-                if itemName and itemTexture then
-                    row.itemIcon:SetTexture(itemTexture)
+                if itemName then
+                    row.itemIcon:SetTexture(itemTexture or "Interface\\Icons\\INV_Misc_QuestionMark")
                     row.itemIcon:Show()
                     textWidth = width - 80
                     row.titleText:SetPoint("LEFT", row.itemIcon, "RIGHT", 8, 0)
@@ -2628,7 +2625,7 @@ function DetaurBar.UI.RefreshTasks()
                     row.titleText:SetPoint("RIGHT", rightAnchor, "LEFT", rightOffset, 0)
                     if itemId then
                         GetItemInfo(itemId)
-                        GetItemInfo("item:" .. itemId)
+                        GetItemInfo("item:" .. itemId .. ":0:0:0:0:0:0:0")
                         local offlineLink = DetaurBar.UI.BuildOfflineItemLink(itemId)
                         if offlineLink then
                             row.titleText:SetText(offlineLink .. thresholdText .. thresholdHighText)
@@ -2670,24 +2667,31 @@ function DetaurBar.UI.RefreshTasks()
                 -- Use OFFLINE database first (ignore server GetItemInfo)
                 itemName = DetaurBar.UI.GetOfflineItemNameById(itemId)
                 itemLink = DetaurBar.UI.BuildOfflineItemLink(itemId)
-                
-                -- If offline DB has no name, try server
+
+                -- Offline DB has no name: reuse the name saved on the entry or in the
+                -- persistent cache (captured from the item link when it was added).
+                if not itemName then
+                    itemName = item.itemName
+                        or (DetaurBarDB and DetaurBarDB.itemNameCache and DetaurBarDB.itemNameCache[itemId])
+                end
+
+                -- Still unknown: ask the client/server. A bare ID can miss uncached
+                -- items in 3.3.5a, so also query with a full item link.
                 if not itemName then
                     itemName, itemLink, itemRarity, _, _, _, _, _, _, itemTexture = GetItemInfo(itemId)
-                    if not itemLink then
-                        itemName, itemLink, itemRarity, _, _, _, _, _, _, itemTexture = GetItemInfo("item:" .. itemId)
+                    if not itemName then
+                        itemName, itemLink, itemRarity, _, _, _, _, _, _, itemTexture = GetItemInfo("item:" .. itemId .. ":0:0:0:0:0:0:0")
                     end
-                    -- If server was used, try to get icon
-                    if not itemTexture and GetItemIcon then
-                        itemTexture = GetItemIcon(itemId)
-                    end
-                else
+                end
+
+                if itemName then
                     itemRarity = itemRarity or 1
-                    itemTexture = DetaurBar.Data.GetItemTexture(itemId)
-                    if not itemTexture then
-                        local _, _, serverRarity, _, _, _, _, _, _, serverTexture = GetItemInfo(itemId)
-                        itemTexture = serverTexture
-                        if serverRarity then itemRarity = serverRarity end
+                    itemTexture = itemTexture or DetaurBar.Data.GetItemTexture(itemId)
+                    -- Persist the resolved name so it survives a client cache clear.
+                    item.itemName = itemName
+                    if DetaurBarDB then
+                        DetaurBarDB.itemNameCache = DetaurBarDB.itemNameCache or {}
+                        DetaurBarDB.itemNameCache[itemId] = itemName
                     end
                 end
             else
@@ -2710,8 +2714,8 @@ function DetaurBar.UI.RefreshTasks()
             local rightAnchor = isLoot and row.swapBtn or row.deleteBtn
             local rightOffset = -8
 
-            if itemName and itemTexture then
-                row.itemIcon:SetTexture(itemTexture)
+            if itemName then
+                row.itemIcon:SetTexture(itemTexture or "Interface\\Icons\\INV_Misc_QuestionMark")
                 row.itemIcon:Show()
 
                 textWidth = width - 80
@@ -2733,7 +2737,7 @@ function DetaurBar.UI.RefreshTasks()
                 if itemId then
                     -- Trigger client query to cache the item from server
                     GetItemInfo(itemId)
-                    GetItemInfo("item:" .. itemId)
+                    GetItemInfo("item:" .. itemId .. ":0:0:0:0:0:0:0")
                     local offlineLink = DetaurBar.UI.BuildOfflineItemLink(itemId)
                     if offlineLink then
                         row.titleText:SetText(offlineLink)
@@ -3114,10 +3118,13 @@ function DetaurBar.UI.AddNewItem()
             end
         end
 
+        local resolvedItemId
+        local linkName
         if category == "loot_add" or category == "loot_delete" or category == "sell" or category == "price" then
-            local itemId = DetaurBar.UI.GetItemIdFromText(title)
-            if itemId then
-                title = "item:" .. itemId
+            linkName = title:match("|h%[(.-)%]|h")
+            resolvedItemId = DetaurBar.UI.GetItemIdFromText(title)
+            if resolvedItemId then
+                title = "item:" .. resolvedItemId
             else
                 local itemName, itemLink = GetItemInfo(title)
                 if not itemLink then
@@ -3125,12 +3132,21 @@ function DetaurBar.UI.AddNewItem()
                     itemName, itemLink = GetItemInfo(capped)
                 end
                 if itemLink then
-                    title = itemLink
+                    linkName = itemLink:match("|h%[(.-)%]|h")
+                    resolvedItemId = tonumber(itemLink:match("item:(%d+)"))
+                    title = resolvedItemId and ("item:" .. resolvedItemId) or itemLink
                 end
             end
         end
         
         local newItem = DetaurBar.Data.AddItem(category, title)
+        -- Persist the name from the entered item link so the row keeps a readable
+        -- name even if the offline DB lacks this ID and the client cache clears.
+        if newItem and resolvedItemId and linkName then
+            DetaurBarDB.itemNameCache = DetaurBarDB.itemNameCache or {}
+            DetaurBarDB.itemNameCache[resolvedItemId] = linkName
+            newItem.itemName = linkName
+        end
         if newItem and category == "price" and DetaurBar.UI.IsNewsView() then
             newItem.frequent = true
         end

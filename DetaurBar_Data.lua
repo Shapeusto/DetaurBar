@@ -418,6 +418,9 @@ function DetaurBar.Data.InitializeDB()
     if not DetaurBarDB.iconCache then
         DetaurBarDB.iconCache = {}
     end
+    if not DetaurBarDB.itemNameCache then
+        DetaurBarDB.itemNameCache = {}
+    end
 
     if not DetaurBarDB.lastResetDay then
         DetaurBarDB.lastResetDay = currentDay
@@ -912,26 +915,47 @@ function DetaurBar.Data.GetItemName(itemId)
         local name = DetaurBar.Data.ItemDatabaseReverse[itemId]
         return (name:sub(1,1):upper() .. name:sub(2)):gsub("(%s)(%a)", function(s, a) return s .. a:upper() end)
     end
-    return (GetItemInfo(itemId))
+    -- Name learned earlier (from an item link or a previous server response).
+    -- Persisted in SavedVariables so it survives client item-cache clears.
+    if DetaurBarDB then
+        DetaurBarDB.itemNameCache = DetaurBarDB.itemNameCache or {}
+        if DetaurBarDB.itemNameCache[itemId] then
+            return DetaurBarDB.itemNameCache[itemId]
+        end
+    end
+    -- Ask the client/server. Bare IDs can miss uncached items in 3.3.5a,
+    -- so also query with a full item link to force a server request.
+    local name = GetItemInfo(itemId)
+    if not name then
+        name = GetItemInfo("item:" .. itemId .. ":0:0:0:0:0:0:0")
+    end
+    if name and DetaurBarDB then
+        DetaurBarDB.itemNameCache[itemId] = name
+    end
+    return name
 end
 
--- Icon caching: tries static ItemIcons -> DetaurBarDB.iconCache -> GetItemInfo
--- If GetItemInfo succeeds, stores result in DB for next reload.
+-- Icon caching: prefers the server/client texture (source of truth), then the
+-- hand-maintained offline ItemIcons table (which has some wrong paths).
 function DetaurBar.Data.GetItemTexture(itemId)
     if not itemId then return nil end
-    if DetaurBar.Data.ItemIcons and DetaurBar.Data.ItemIcons[itemId] then
-        return DetaurBar.Data.ItemIcons[itemId]
-    end
     DetaurBar.Data.InitializeDB()
     if DetaurBarDB.iconCache and DetaurBarDB.iconCache[itemId] then
         return DetaurBarDB.iconCache[itemId]
     end
     local texture = select(10, GetItemInfo(itemId))
-    if texture then
-        if not DetaurBarDB.iconCache then DetaurBarDB.iconCache = {} end
-        DetaurBarDB.iconCache[itemId] = texture
+    if not texture then
+        texture = select(10, GetItemInfo("item:" .. itemId .. ":0:0:0:0:0:0:0"))
     end
-    return texture
+    if texture then
+        DetaurBarDB.iconCache[itemId] = texture
+        return texture
+    end
+    -- Offline fallback (only when the client does not know the item yet)
+    if DetaurBar.Data.ItemIcons and DetaurBar.Data.ItemIcons[itemId] then
+        return DetaurBar.Data.ItemIcons[itemId]
+    end
+    return nil
 end
 
 function DetaurBar.Data.GetRandomAlerts()

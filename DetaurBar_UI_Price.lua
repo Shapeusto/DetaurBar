@@ -865,21 +865,15 @@ function DetaurBar.UI.UpdateThresholdRow()
     local itemRarity = 1
     local itemId = DetaurBar.UI.GetItemIdFromText(item.title)
     if itemId then
-        itemName = DetaurBar.UI.GetOfflineItemNameById(itemId)
+        itemName = item.itemName
+            or (item.title and item.title:match("|h%[(.-)%]|h"))
+            or DetaurBar.Data.GetItemName(itemId)
         if itemName then
-            itemRarity = 1
-            itemTexture = DetaurBar.Data.GetItemTexture(itemId)
-            if not itemTexture then
-                local _, _, sr, _, _, _, _, _, _, st = GetItemInfo(itemId)
-                itemTexture = st
-                if sr then itemRarity = sr end
-            end
-        else
-            itemName, _, itemRarity, _, _, _, _, _, _, itemTexture = GetItemInfo(itemId)
+            item.itemName = itemName
+            local _, _, serverRarity = GetItemInfo(itemId)
+            itemRarity = serverRarity or 1
         end
-        if not itemTexture then
-            itemTexture = DetaurBar.Data.GetItemTexture(itemId)
-        end
+        itemTexture = DetaurBar.Data.GetItemTexture(itemId)
     end
 
     if itemTexture then
