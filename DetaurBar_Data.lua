@@ -592,6 +592,11 @@ local function GuildDaysSince(ts)
     return math.max(0, math.floor((now - ts) / 86400))
 end
 
+-- Roster-size stabilisation: never treat a partially-streamed roster as a
+-- complete one, otherwise its "missing" members look like they left.
+local guildRosterLastCount = -1
+local guildRosterSameCount = 0
+
 function DetaurBar.Data.GetGuildMembers()
     DetaurBar.Data.InitializeDB()
     local list = {}
@@ -644,37 +649,81 @@ function DetaurBar.Data.GetGuildMembers()
         DetaurBar.UI.RequestGuildRoster()
     end
 
-    -- Once the roster is fully loaded, drop cached members who are no longer
-    -- in the guild (kicked / left) so they stop showing up in People > Guild.
-    if numMembers > 0 and not incomplete then
-        for shortName in pairs(members) do
-            if not current[shortName] then
-                members[shortName] = nil
+    -- A cached member record holds the join timestamp (firstSeen). Deleting a
+    -- record when the roster merely looks partial (just logged in / streamed in
+    -- chunks) or is filtered to online-only ("missing" then means "offline", not
+    -- "left") wiped everyone's join date and re-added them with firstSeen = now,
+    -- which is exactly why everybody showed "1 day". Never delete here.
+    if incomplete then
+        guildRosterSameCount = 0
+        guildRosterLastCount = numMembers
+    else
+        if numMembers == guildRosterLastCount then
+            guildRosterSameCount = guildRosterSameCount + 1
+        else
+            guildRosterSameCount = 1
+        end
+        guildRosterLastCount = numMembers
+    end
+
+    local showOffline = true
+    if GetGuildRosterShowOffline then
+        showOffline = GetGuildRosterShowOffline() and true or false
+    end
+    -- If the two counts disagree, the roster is filtered (online-only / text
+    -- filter), so "absent" does NOT mean "left".
+    local rosterFiltered = false
+    if GetNumGuildMembers then
+        local filteredCount = GetNumGuildMembers(true)
+        if filteredCount and filteredCount ~= numMembers then
+            rosterFiltered = true
+        end
+    end
+
+    -- Only flag a member as gone when the roster is fully loaded, its size has
+    -- settled, it is not filtered and includes offline members, and that member
+    -- was already offline. Even then we keep the record (just hide it), so
+    -- firstSeen is preserved.
+    if not incomplete
+        and guildRosterSameCount >= 2
+        and numMembers > 1
+        and showOffline
+        and not rosterFiltered then
+        for shortName, rec in pairs(members) do
+            if not current[shortName] and not rec.online then
+                rec.left = true
             end
         end
     end
 
     -- Members missing from the current roster are offline (kept so they stay visible).
     for shortName, rec in pairs(members) do
-        if not current[shortName] then
+        if current[shortName] then
+            rec.left = nil
+        else
             rec.online = false
         end
-        local firstSeen = rec.firstSeen or now
-        local days = GuildDaysSince(firstSeen)
-        table.insert(list, {
-            id = shortName,
-            name = shortName,
-            title = shortName,
-            rank = rec.rank,
-            rankIndex = rec.rankIndex,
-            level = rec.level,
-            class = rec.class,
-            classFileName = rec.classFileName,
-            zone = rec.zone,
-            online = rec.online and true or false,
-            firstSeen = firstSeen,
-            days = days,
-        })
+        if not rec.left then
+            if not rec.firstSeen then
+                rec.firstSeen = now
+            end
+            local firstSeen = rec.firstSeen
+            local days = GuildDaysSince(firstSeen)
+            table.insert(list, {
+                id = shortName,
+                name = shortName,
+                title = shortName,
+                rank = rec.rank,
+                rankIndex = rec.rankIndex,
+                level = rec.level,
+                class = rec.class,
+                classFileName = rec.classFileName,
+                zone = rec.zone,
+                online = rec.online and true or false,
+                firstSeen = firstSeen,
+                days = days,
+            })
+        end
     end
 
     table.sort(list, function(a, b)

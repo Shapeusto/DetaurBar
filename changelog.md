@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-24 — People > Guild: everyone reset to "1 day" (member records were being deleted)
+
+### Fixed
+- **Every guild member except the guildmaster showed "1 day" in People > Guild.** The roster-pruning code (`GetGuildMembers`, added so ex-members stop lingering) deleted any cached member who was missing from the roster. But at login the roster is streamed in chunks, and if the guild frame is set to hide offline members the roster only contains the online ones — in both cases "missing" just means "not loaded / filtered out", not "left the guild". Deleting the record threw away its `firstSeen`, so when the member reappeared they were re-created with `firstSeen = now` → "1 day" again after every session.
+- Pruning no longer deletes records. A member is only flagged `left` (and hidden) when **all** of these hold: roster fully loaded (no `nil` rows), its size has been stable across two refreshes, it is not filtered (`GetNumGuildMembers` vs `GetNumGuildMembers(true)`), offline members are shown (`GetGuildRosterShowOffline`), `numMembers > 1`, and the member was already offline. Even then only `rec.left` is set and the record — including `firstSeen` — is kept, so a re-added member keeps their original join date.
+- Members present in the roster clear the `left` flag; `firstSeen` is never reset for an existing record.
+- **Note:** the join dates of the affected members were already destroyed by the previous buggy pruning (their records no longer exist in SavedVariables), so they cannot be recovered automatically — they will now count correctly from the next login onward.
+
 ## 2026-11-19 — AH scan: items whose name matches many others (e.g. Runecloth) now found on page 0
 
 ### Fixed
