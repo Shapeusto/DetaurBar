@@ -22,6 +22,7 @@ end
 local SCAN_INTERVAL = 0.2
 
 local plates = {}
+local skins = {}
 local targetPlate
 local mousePlate
 local found = {}
@@ -107,6 +108,25 @@ local function GetEnemyArmorType(unit)
     return classFile and CLASS_ARMOR[classFile] or nil
 end
 
+-- Find the N-th direct child of a plate that is a statusbar (health = 1,
+-- cast = 2). This ignores our custom skin frame and any non-bar children.
+local function FindPlateBar(frame, index, field)
+    if frame[field] then return frame[field] end
+    local count = 0
+    local children = { frame:GetChildren() }
+    for i = 1, #children do
+        local c = children[i]
+        if c and c.SetMinMaxValues then
+            count = count + 1
+            if count == index then
+                frame[field] = c
+                return c
+            end
+        end
+    end
+    return nil
+end
+
 local function GetHealthBar(frame)
     if not frame then return nil end
     if frame.extended and frame.extended.bars and frame.extended.bars.health then
@@ -114,7 +134,12 @@ local function GetHealthBar(frame)
     elseif frame.aloftData and frame.aloftData.healthBar then
         return frame.aloftData.healthBar
     end
-    return select(1, frame:GetChildren())
+    return FindPlateBar(frame, 1, "detaurHealthBar")
+end
+
+local function GetCastBar(frame)
+    if not frame then return nil end
+    return FindPlateBar(frame, 2, "detaurCastBar")
 end
 
 -- Class color -> armor type for an arbitrary nameplate, cached per plate.
@@ -189,61 +214,216 @@ local function UpdateAllPlateIcon(plate, settings)
     icon:Show()
 end
 
-local scanFrame = CreateFrame("Frame")
+-- TidyPlates-style skin. The client renders the real nameplate position itself
+-- (Lua cannot move it), so we cannot scale the Blizzard plate without it drifting.
+-- Instead we hide the Blizzard artwork and draw our own health bar, name and
+-- castbar in a child frame anchored to the plate CENTRE, then scale that frame
+-- with the slider. Scaling around the centre keeps it perfectly in place.
+local SKIN_NAME_HEIGHT = 12
+
+local function CaptureOriginals(plate)
+    if plate.detaurOrig then return end
+    local orig = { regions = {}, alphas = {} }
+    local n = select("#", plate:GetRegions())
+    for i = 1, n do
+        local r = select(i, plate:GetRegions())
+        orig.regions[i] = r
+        if r and r.GetAlpha then orig.alphas[i] = r:GetAlpha() end
+    end
+    local hb = GetHealthBar(plate)
+    if hb then
+        orig.health = hb
+        orig.healthAlpha = hb:GetAlpha()
+    end
+    local cb = GetCastBar(plate)
+    if cb then
+        orig.cast = cb
+        orig.castAlpha = cb:GetAlpha()
+    end
+    plate.detaurOrig = orig
+end
+
+local function SetOriginalAlpha(plate, hide)
+    CaptureOriginals(plate)
+    local o = plate.detaurOrig
+    for i = 1, #o.regions do
+        local r = o.regions[i]
+        if r and r.SetAlpha then
+            r:SetAlpha(hide and 0 or (o.alphas[i] or 1))
+        end
+    end
+    if o.health then o.health:SetAlpha(hide and 0 or (o.healthAlpha or 1)) end
+    if o.cast then o.cast:SetAlpha(hide and 0 or (o.castAlpha or 1)) end
+end
+
+local function CreateSkin(plate)
+    local hb = GetHealthBar(plate)
+    local barW = (hb and hb:GetWidth()) or 0
+    if barW < 20 then barW = 100 end
+    local barH = (hb and hb:GetHeight()) or 0
+    if barH < 4 then barH = 10 end
+
+    local skin = CreateFrame("Frame", nil, plate)
+    skin:SetPoint("CENTER", plate, "CENTER", 0, 0)
+    skin:SetSize(barW, barH + SKIN_NAME_HEIGHT)
+    skin:SetFrameLevel((plate:GetFrameLevel() or 0) + 8)
+
+    local hp = CreateFrame("StatusBar", nil, skin)
+    hp:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    hp:SetHeight(barH)
+    hp:SetPoint("BOTTOMLEFT", skin, "BOTTOMLEFT", 0, 0)
+    hp:SetPoint("BOTTOMRIGHT", skin, "BOTTOMRIGHT", 0, 0)
+    local hpbg = hp:CreateTexture(nil, "BACKGROUND")
+    hpbg:SetAllPoints(hp)
+    hpbg:SetTexture(0, 0, 0, 0.8)
+    skin.hp = hp
+
+    local border = CreateFrame("Frame", nil, hp)
+    border:SetPoint("TOPLEFT", hp, "TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", hp, "BOTTOMRIGHT", 1, -1)
+    border:SetBackdrop({
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 8,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    border:SetBackdropBorderColor(0.15, 0.15, 0.15, 0.9)
+    skin.border = border
+
+    local name = skin:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    name:SetPoint("BOTTOM", hp, "TOP", 0, 1)
+    name:SetJustifyH("CENTER")
+    skin.name = name
+
+    local cast = CreateFrame("StatusBar", nil, skin)
+    cast:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    cast:SetHeight(math.max(4, barH * 0.6))
+    cast:SetPoint("TOPLEFT", hp, "BOTTOMLEFT", 0, -2)
+    cast:SetPoint("TOPRIGHT", hp, "BOTTOMRIGHT", 0, -2)
+    local castbg = cast:CreateTexture(nil, "BACKGROUND")
+    castbg:SetAllPoints(cast)
+    castbg:SetTexture(0, 0, 0, 0.8)
+    cast:Hide()
+    skin.cast = cast
+
+    skins[plate] = skin
+    return skin
+end
+
+local function UpdatePlateSkin(plate, settings)
+    local scale = settings.nameplateScale or 1.0
+    local active = settings.customNameplatesEnabled and true or false
+
+    if active then
+        SetOriginalAlpha(plate, true)
+        local skin = skins[plate]
+        if not skin then skin = CreateSkin(plate) end
+        skin:Show()
+        skin:SetScale(scale)
+
+        local hb = GetHealthBar(plate)
+        if hb and hb.GetValue then
+            local mn, mx = hb:GetMinMaxValues()
+            skin.hp:SetMinMaxValues(mn or 0, mx or 1)
+            skin.hp:SetValue(hb:GetValue() or 0)
+            local r, g, b = hb:GetStatusBarColor()
+            skin.hp:SetStatusBarColor(r or 1, g or 0, b or 0)
+        end
+
+        local nr = GetNameRegion(plate)
+        if nr then
+            skin.name:SetText(nr:GetText() or "")
+            local r, g, b = nr:GetTextColor()
+            skin.name:SetTextColor(r or 1, g or 1, b or 1)
+        end
+
+        if plate == targetPlate then
+            skin.border:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
+        elseif plate == mousePlate then
+            skin.border:SetBackdropBorderColor(1.0, 1.0, 1.0, 1.0)
+        else
+            skin.border:SetBackdropBorderColor(0.15, 0.15, 0.15, 0.9)
+        end
+
+        local cb = GetCastBar(plate)
+        if cb and cb.IsShown and cb:IsShown() then
+            skin.cast:Show()
+            local mn, mx = cb:GetMinMaxValues()
+            skin.cast:SetMinMaxValues(mn or 0, mx or 1)
+            skin.cast:SetValue(cb:GetValue() or 0)
+            local r, g, b = cb:GetStatusBarColor()
+            skin.cast:SetStatusBarColor(r or 1, g or 0, b or 0)
+        else
+            skin.cast:Hide()
+        end
+    else
+        if plate.detaurSkinActive then
+            SetOriginalAlpha(plate, false)
+        end
+        local skin = skins[plate]
+        if skin then skin:Hide() end
+    end
+
+    plate.detaurSkinActive = active
+end
+
+local scanFrame = CreateFrame("Frame", nil, WorldFrame)
+scanFrame:SetFrameStrata("TOOLTIP")
 scanFrame:Show()
 scanFrame:SetScript("OnUpdate", function(self, elapsed)
-    self.t = (self.t or 0) + (elapsed or 0)
-    if self.t < SCAN_INTERVAL then return end
-    self.t = 0
-
     local settings = GetSettingsTable()
-    if not settings.showArmorEnabled then
-        for plate, icon in pairs(plates) do
-            if icon then icon:Hide() end
-        end
-        targetPlate = nil
-        mousePlate = nil
-        return
-    end
 
-    wipe(found)
-    for i = 1, WorldFrame:GetNumChildren() do
-        local child = select(i, WorldFrame:GetChildren())
-        if IsNamePlate(child) then
-            found[child] = true
-        end
-    end
-    for plate, icon in pairs(plates) do
-        if not found[plate] and icon then
-            icon:Hide()
-        end
-    end
+    self.t = (self.t or 0) + (elapsed or 0)
+    if self.t >= SCAN_INTERVAL then
+        self.t = 0
 
-    targetPlate = nil
-    if UnitExists("target") and UnitIsPlayer("target") and not UnitIsFriend("player", "target") then
-        for plate in pairs(found) do
-            if plate:IsShown() and plate:GetAlpha() >= 0.99 and PlateMatchesUnit(plate, "target") then
-                targetPlate = plate
-                break
+        wipe(found)
+        for i = 1, WorldFrame:GetNumChildren() do
+            local child = select(i, WorldFrame:GetChildren())
+            if IsNamePlate(child) then
+                found[child] = true
             end
         end
-    end
 
-    mousePlate = nil
-    if UnitExists("mouseover") and UnitIsPlayer("mouseover") and not UnitIsFriend("player", "mouseover") then
-        for plate in pairs(found) do
-            if plate:IsShown() then
-                local hl = GetHighlightRegion(plate)
-                if hl and hl:IsShown() and hl:GetAlpha() > 0 and PlateMatchesUnit(plate, "mouseover") then
+        targetPlate = nil
+        if UnitExists("target") and UnitIsPlayer("target") and not UnitIsFriend("player", "target") then
+            for plate in pairs(found) do
+                if plate:IsShown() and plate:GetAlpha() >= 0.99 and PlateMatchesUnit(plate, "target") then
+                    targetPlate = plate
+                    break
+                end
+            end
+        end
+
+        mousePlate = nil
+        if UnitExists("mouseover") and UnitIsPlayer("mouseover") and not UnitIsFriend("player", "mouseover") then
+            for plate in pairs(found) do
+                if plate:IsShown() and PlateMatchesUnit(plate, "mouseover") then
                     mousePlate = plate
                     break
                 end
             end
         end
+
+        if not settings.showArmorEnabled then
+            for plate, icon in pairs(plates) do
+                if icon then icon:Hide() end
+            end
+        else
+            for plate, icon in pairs(plates) do
+                if not found[plate] and icon then
+                    icon:Hide()
+                end
+            end
+
+            for plate in pairs(found) do
+                UpdateAllPlateIcon(plate, settings)
+            end
+        end
     end
 
+    -- Custom scaled nameplate skin (replaces Blizzard art while scale ~= 1).
     for plate in pairs(found) do
-        UpdateAllPlateIcon(plate, settings)
+        UpdatePlateSkin(plate, settings)
     end
 end)
 
@@ -259,3 +439,4 @@ cvFrame:SetScript("OnEvent", function()
         print("DetaurBar: enabled class colors on nameplates (needed for armor icons over all enemies).")
     end
 end)
+

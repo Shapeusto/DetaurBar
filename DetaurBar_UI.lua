@@ -365,6 +365,75 @@ local function RebuildSettingsMenuCheckboxes()
             panel.armorIconButtons[armorKey] = iconBtn
         end
 
+        -- Custom nameplates + scale slider
+        local sizeLabelY = -8 - #variousKeys * 30 - 14 - 30 - #armorTypes * 30 - 4
+        local sizeBox = CreateFrame("Frame", nil, panel.content)
+        sizeBox:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 0, sizeLabelY)
+        sizeBox:SetSize(300, 86)
+
+        local customCb = CreateFrame("CheckButton", nil, sizeBox, "UICheckButtonTemplate")
+        customCb:SetSize(20, 20)
+        customCb:SetPoint("TOPLEFT", sizeBox, "TOPLEFT", 8, 0)
+        customCb:SetChecked(settings.customNameplatesEnabled and true or false)
+        local customLab = customCb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        customLab:SetPoint("LEFT", customCb, "RIGHT", 4, 0)
+        customLab:SetText("Custom nameplates")
+        customLab:SetTextColor(1, 0.82, 0, 1)
+
+        local sizeLabel = sizeBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        sizeLabel:SetPoint("TOPLEFT", sizeBox, "TOPLEFT", 8, -30)
+        sizeLabel:SetText("Nameplate size")
+        sizeLabel:SetTextColor(1, 0.82, 0, 1)
+
+        local curScale = settings.nameplateScale or 1.0
+        local sizeSlider = CreateFrame("Slider", nil, sizeBox)
+        sizeSlider:SetWidth(180)
+        sizeSlider:SetHeight(16)
+        sizeSlider:SetPoint("TOPLEFT", sizeLabel, "BOTTOMLEFT", 2, -10)
+        sizeSlider:SetOrientation("HORIZONTAL")
+        sizeSlider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+        local sizeTrack = sizeSlider:CreateTexture(nil, "BACKGROUND")
+        sizeTrack:SetTexture("Interface\\Buttons\\UI-SliderBar-Background")
+        sizeTrack:SetPoint("LEFT", sizeSlider, "LEFT", 0, 0)
+        sizeTrack:SetPoint("RIGHT", sizeSlider, "RIGHT", 0, 0)
+        sizeTrack:SetHeight(8)
+        sizeSlider:SetMinMaxValues(0.5, 2.0)
+        sizeSlider:SetValueStep(0.05)
+        sizeSlider:SetValue(curScale)
+
+        local sizeValue = sizeBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        sizeValue:SetPoint("LEFT", sizeSlider, "RIGHT", 8, 0)
+        sizeValue:SetTextColor(1, 0.82, 0, 1)
+        local function UpdateSizeText()
+            sizeValue:SetText(string.format("%.2f", settings.nameplateScale or 1.0))
+        end
+        UpdateSizeText()
+
+        -- Slider is only usable when custom nameplates are enabled.
+        local function UpdateSliderEnabled()
+            local on = settings.customNameplatesEnabled and true or false
+            sizeSlider:EnableMouse(on)
+            sizeSlider:SetAlpha(on and 1.0 or 0.4)
+            sizeValue:SetAlpha(on and 1.0 or 0.4)
+            sizeLabel:SetAlpha(on and 1.0 or 0.5)
+        end
+        UpdateSliderEnabled()
+
+        customCb:SetScript("OnClick", function(self)
+            DetaurBar.Data.InitializeDB()
+            settings.customNameplatesEnabled = self:GetChecked() and true or false
+            UpdateSliderEnabled()
+        end)
+
+        sizeSlider:SetScript("OnValueChanged", function(self, value)
+            DetaurBar.Data.InitializeDB()
+            local v = math.floor((value or 1.0) * 100 + 0.5) / 100
+            if v ~= settings.nameplateScale then
+                settings.nameplateScale = v
+                UpdateSizeText()
+            end
+        end)
+
         -- If icon picker exists, hide it on sub-tab rebuild and refresh shown icons
         if panel.armorIconPickerPanel then
             panel.armorIconPickerPanel:Hide()

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-30 — Settings > Various: custom scalable nameplates (toggle + size slider)
+
+### Added
+- **"Custom nameplates" checkbox and a "Nameplate size" slider in Settings > Various** (below the armor options). When checked, the addon draws its own nameplate (health bar + name + cast bar) scaled by the slider (0.50–2.00). When unchecked, the default Blizzard nameplate is used and the slider is dimmed/disabled.
+- Setting persisted as `DetaurBarDB.settings.customNameplatesEnabled` (default `false`); size persisted as `DetaurBarDB.settings.nameplateScale` (default `1.0`).
+- The custom skin lives in a child frame anchored to the plate **center**, so `SetScale` stays perfectly centered. Health value/color (class color), name text/color and cast progress are mirrored from the original Blizzard plate each frame; the target gets a gold border, mouseover a white one. Armor icons over nameplates are unaffected.
+
+### Fixed
+- **Scaling the real Blizzard nameplate always shifted it in 3.3.5a.** Nameplates are implemented in C++ (`NamePlateFrame.cpp`) and the client renders their position itself, so Lua `SetPoint`/re-anchoring has no visual effect and `SetScale` grows the plate away from its fixed anchor. This is why TidyPlates "solves" it by hiding the Blizzard art and drawing its own art; the addon now uses the same approach when Custom nameplates is enabled.
+
 ## 2026-11-24 — People > Guild: everyone reset to "1 day" (member records were being deleted)
 
 ### Fixed

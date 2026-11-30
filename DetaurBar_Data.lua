@@ -335,6 +335,15 @@ function DetaurBar.Data.InitializeDB()
     if DetaurBarDB.settings.showArmorEnabled == nil then
         DetaurBarDB.settings.showArmorEnabled = false
     end
+    if DetaurBarDB.settings.armorIconSize == nil then
+        DetaurBarDB.settings.armorIconSize = 22
+    end
+    if DetaurBarDB.settings.nameplateScale == nil then
+        DetaurBarDB.settings.nameplateScale = 1.0
+    end
+    if DetaurBarDB.settings.customNameplatesEnabled == nil then
+        DetaurBarDB.settings.customNameplatesEnabled = false
+    end
     if DetaurBarDB.settings.armorShowMail == nil then
         DetaurBarDB.settings.armorShowMail = true
     end
