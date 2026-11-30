@@ -25,6 +25,7 @@ local plates = {}
 local skins = {}
 local targetPlate
 local mousePlate
+local skullPlate
 local found = {}
 local plateCache = {}
 
@@ -85,6 +86,30 @@ local function GetHighlightRegion(frame)
         return frame.highlight
     end
     return select(6, frame:GetRegions())
+end
+
+local function GetRaidIconRegion(frame)
+    if not frame then return nil end
+    if frame.extended and frame.extended.regions and frame.extended.regions.raidicon then
+        return frame.extended.regions.raidicon
+    end
+    local n = select("#", frame:GetRegions())
+    for i = 1, n do
+        local r = select(i, frame:GetRegions())
+        if r and r.GetTexture then
+            local tex = r:GetTexture()
+            if tex and string.find(tex, "RaidTargeting", 1, true) then
+                return r
+            end
+        end
+    end
+    if n >= 10 then
+        local r = select(10, frame:GetRegions())
+        if r and r.GetObjectType and r:GetObjectType() == "Texture" and r.GetTexCoord then
+            return r
+        end
+    end
+    return nil
 end
 
 local function StripRealm(name)
@@ -240,6 +265,7 @@ local function CaptureOriginals(plate)
         orig.cast = cb
         orig.castAlpha = cb:GetAlpha()
     end
+    orig.raidicon = GetRaidIconRegion(plate)
     plate.detaurOrig = orig
 end
 
@@ -294,6 +320,13 @@ local function CreateSkin(plate)
     name:SetJustifyH("CENTER")
     skin.name = name
 
+    local raid = skin:CreateTexture(nil, "OVERLAY")
+    raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    raid:SetSize(20, 20)
+    raid:SetPoint("BOTTOM", skin, "TOP", 0, 2)
+    raid:Hide()
+    skin.raid = raid
+
     local cast = CreateFrame("StatusBar", nil, skin)
     cast:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     cast:SetHeight(math.max(4, barH * 0.6))
@@ -334,6 +367,27 @@ local function UpdatePlateSkin(plate, settings)
             skin.name:SetText(nr:GetText() or "")
             local r, g, b = nr:GetTextColor()
             skin.name:SetTextColor(r or 1, g or 1, b or 1)
+        end
+
+        if settings.skullOnTargetEnabled and plate == skullPlate then
+            skin.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+            skin.raid:SetTexCoord(0.75, 0.25, 0.75, 0.5, 1.0, 0.25, 1.0, 0.5)
+            skin.raid:Show()
+        else
+            local orig = plate.detaurOrig
+            local raidRegion = orig and orig.raidicon
+            if not raidRegion then
+                raidRegion = GetRaidIconRegion(plate)
+                if raidRegion and orig then orig.raidicon = raidRegion end
+            end
+            if raidRegion and raidRegion.IsShown and raidRegion:IsShown() and raidRegion.GetTexCoord then
+                local tex = raidRegion.GetTexture and raidRegion:GetTexture()
+                if tex then skin.raid:SetTexture(tex) end
+                skin.raid:SetTexCoord(raidRegion:GetTexCoord())
+                skin.raid:Show()
+            else
+                skin.raid:Hide()
+            end
         end
 
         if plate == targetPlate then
@@ -394,6 +448,16 @@ scanFrame:SetScript("OnUpdate", function(self, elapsed)
             end
         end
 
+        skullPlate = targetPlate
+        if not skullPlate and UnitExists("target") and not UnitIsFriend("player", "target") then
+            for plate in pairs(found) do
+                if plate:IsShown() and plate:GetAlpha() >= 0.99 and PlateMatchesUnit(plate, "target") then
+                    skullPlate = plate
+                    break
+                end
+            end
+        end
+
         mousePlate = nil
         if UnitExists("mouseover") and UnitIsPlayer("mouseover") and not UnitIsFriend("player", "mouseover") then
             for plate in pairs(found) do
@@ -438,5 +502,16 @@ cvFrame:SetScript("OnEvent", function()
         pcall(SetCVar, "ShowClassColorInNameplate", "1")
         print("DetaurBar: enabled class colors on nameplates (needed for armor icons over all enemies).")
     end
+end)
+
+-- Local skull indicator on the current target's custom nameplate.
+function DetaurBar.UI.RefreshTargetSkull()
+    scanFrame.t = SCAN_INTERVAL
+end
+
+local skullFrame = CreateFrame("Frame")
+skullFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
+skullFrame:SetScript("OnEvent", function()
+    DetaurBar.UI.RefreshTargetSkull()
 end)
 

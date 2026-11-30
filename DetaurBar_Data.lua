@@ -344,6 +344,9 @@ function DetaurBar.Data.InitializeDB()
     if DetaurBarDB.settings.customNameplatesEnabled == nil then
         DetaurBarDB.settings.customNameplatesEnabled = false
     end
+    if DetaurBarDB.settings.skullOnTargetEnabled == nil then
+        DetaurBarDB.settings.skullOnTargetEnabled = false
+    end
     if DetaurBarDB.settings.armorShowMail == nil then
         DetaurBarDB.settings.armorShowMail = true
     end

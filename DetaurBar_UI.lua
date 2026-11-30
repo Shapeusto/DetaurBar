@@ -366,10 +366,10 @@ local function RebuildSettingsMenuCheckboxes()
         end
 
         -- Custom nameplates + scale slider
-        local sizeLabelY = -8 - #variousKeys * 30 - 14 - 30 - #armorTypes * 30 - 4
+        local sizeLabelY = -8 - #variousKeys * 30 - 14 - 30 - #armorTypes * 30 + 2
         local sizeBox = CreateFrame("Frame", nil, panel.content)
         sizeBox:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 0, sizeLabelY)
-        sizeBox:SetSize(300, 86)
+        sizeBox:SetSize(300, 92)
 
         local customCb = CreateFrame("CheckButton", nil, sizeBox, "UICheckButtonTemplate")
         customCb:SetSize(20, 20)
@@ -409,6 +409,15 @@ local function RebuildSettingsMenuCheckboxes()
         end
         UpdateSizeText()
 
+        local skullCb = CreateFrame("CheckButton", nil, sizeBox, "UICheckButtonTemplate")
+        skullCb:SetSize(20, 20)
+        skullCb:SetPoint("TOPLEFT", sizeBox, "TOPLEFT", 8, -70)
+        skullCb:SetChecked(settings.skullOnTargetEnabled and true or false)
+        local skullLab = skullCb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        skullLab:SetPoint("LEFT", skullCb, "RIGHT", 4, 0)
+        skullLab:SetText("Skull on target")
+        skullLab:SetTextColor(1, 0.82, 0, 1)
+
         -- Slider is only usable when custom nameplates are enabled.
         local function UpdateSliderEnabled()
             local on = settings.customNameplatesEnabled and true or false
@@ -416,6 +425,8 @@ local function RebuildSettingsMenuCheckboxes()
             sizeSlider:SetAlpha(on and 1.0 or 0.4)
             sizeValue:SetAlpha(on and 1.0 or 0.4)
             sizeLabel:SetAlpha(on and 1.0 or 0.5)
+            skullCb:SetAlpha(on and 1.0 or 0.5)
+            skullLab:SetAlpha(on and 1.0 or 0.5)
         end
         UpdateSliderEnabled()
 
@@ -423,6 +434,17 @@ local function RebuildSettingsMenuCheckboxes()
             DetaurBar.Data.InitializeDB()
             settings.customNameplatesEnabled = self:GetChecked() and true or false
             UpdateSliderEnabled()
+            if DetaurBar.UI.RefreshTargetSkull then
+                DetaurBar.UI.RefreshTargetSkull()
+            end
+        end)
+
+        skullCb:SetScript("OnClick", function(self)
+            DetaurBar.Data.InitializeDB()
+            settings.skullOnTargetEnabled = self:GetChecked() and true or false
+            if DetaurBar.UI.RefreshTargetSkull then
+                DetaurBar.UI.RefreshTargetSkull()
+            end
         end)
 
         sizeSlider:SetScript("OnValueChanged", function(self, value)

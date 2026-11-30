@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 — Settings > Various: local skull on target
+
+### Added
+- **"Skull on target" checkbox in Settings > Various** (below the nameplate size slider). When both it and "Custom nameplates" are enabled, a skull is drawn above/on the custom nameplate of your current hostile target. It disappears the moment the target is cleared and reappears on a new target. This is a local indicator only (not a group-visible raid marker). The checkbox is dimmed while Custom nameplates is off. Persisted as `DetaurBarDB.settings.skullOnTargetEnabled` (default `false`).
+- **The custom nameplate skin mirrors group raid-target icons** (skull, X, moon, …) above the health bar, because the custom skin hides the original Blizzard nameplate art. Non-target plates show their assigned marks; the current target shows the local skull instead.
+
 ## 2026-11-30 — Settings > Various: custom scalable nameplates (toggle + size slider)
 
 ### Added
