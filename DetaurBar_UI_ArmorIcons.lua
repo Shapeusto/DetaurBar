@@ -372,8 +372,11 @@ local function UpdatePlateSkin(plate, settings)
         if settings.skullOnTargetEnabled and plate == skullPlate then
             skin.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
             skin.raid:SetTexCoord(0.75, 0.25, 0.75, 0.5, 1.0, 0.25, 1.0, 0.5)
+            local skullSize = settings.skullIconSize or 20
+            skin.raid:SetSize(skullSize, skullSize)
             skin.raid:Show()
         else
+            skin.raid:SetSize(20, 20)
             local orig = plate.detaurOrig
             local raidRegion = orig and orig.raidicon
             if not raidRegion then

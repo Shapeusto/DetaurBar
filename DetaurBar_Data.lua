@@ -347,6 +347,9 @@ function DetaurBar.Data.InitializeDB()
     if DetaurBarDB.settings.skullOnTargetEnabled == nil then
         DetaurBarDB.settings.skullOnTargetEnabled = false
     end
+    if DetaurBarDB.settings.skullIconSize == nil then
+        DetaurBarDB.settings.skullIconSize = 20
+    end
     if DetaurBarDB.settings.armorShowMail == nil then
         DetaurBarDB.settings.armorShowMail = true
     end

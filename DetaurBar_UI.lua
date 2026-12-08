@@ -369,7 +369,7 @@ local function RebuildSettingsMenuCheckboxes()
         local sizeLabelY = -8 - #variousKeys * 30 - 14 - 30 - #armorTypes * 30 + 2
         local sizeBox = CreateFrame("Frame", nil, panel.content)
         sizeBox:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 0, sizeLabelY)
-        sizeBox:SetSize(300, 92)
+        sizeBox:SetSize(300, 160)
 
         local customCb = CreateFrame("CheckButton", nil, sizeBox, "UICheckButtonTemplate")
         customCb:SetSize(20, 20)
@@ -418,6 +418,34 @@ local function RebuildSettingsMenuCheckboxes()
         skullLab:SetText("Skull on target")
         skullLab:SetTextColor(1, 0.82, 0, 1)
 
+        local skullSizeLabel = sizeBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        skullSizeLabel:SetPoint("TOPLEFT", sizeBox, "TOPLEFT", 8, -100)
+        skullSizeLabel:SetText("Skull size")
+        skullSizeLabel:SetTextColor(1, 0.82, 0, 1)
+
+        local skullSizeSlider = CreateFrame("Slider", nil, sizeBox)
+        skullSizeSlider:SetWidth(180)
+        skullSizeSlider:SetHeight(16)
+        skullSizeSlider:SetPoint("TOPLEFT", skullSizeLabel, "BOTTOMLEFT", 2, -10)
+        skullSizeSlider:SetOrientation("HORIZONTAL")
+        skullSizeSlider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+        local skullSizeTrack = skullSizeSlider:CreateTexture(nil, "BACKGROUND")
+        skullSizeTrack:SetTexture("Interface\\Buttons\\UI-SliderBar-Background")
+        skullSizeTrack:SetPoint("LEFT", skullSizeSlider, "LEFT", 0, 0)
+        skullSizeTrack:SetPoint("RIGHT", skullSizeSlider, "RIGHT", 0, 0)
+        skullSizeTrack:SetHeight(8)
+        skullSizeSlider:SetMinMaxValues(8, 40)
+        skullSizeSlider:SetValueStep(1)
+        skullSizeSlider:SetValue(settings.skullIconSize or 20)
+
+        local skullSizeValue = sizeBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        skullSizeValue:SetPoint("LEFT", skullSizeSlider, "RIGHT", 8, 0)
+        skullSizeValue:SetTextColor(1, 0.82, 0, 1)
+        local function UpdateSkullSizeText()
+            skullSizeValue:SetText(tostring(settings.skullIconSize or 20))
+        end
+        UpdateSkullSizeText()
+
         -- Slider is only usable when custom nameplates are enabled.
         local function UpdateSliderEnabled()
             local on = settings.customNameplatesEnabled and true or false
@@ -427,6 +455,11 @@ local function RebuildSettingsMenuCheckboxes()
             sizeLabel:SetAlpha(on and 1.0 or 0.5)
             skullCb:SetAlpha(on and 1.0 or 0.5)
             skullLab:SetAlpha(on and 1.0 or 0.5)
+            local skullOn = on and settings.skullOnTargetEnabled and true or false
+            skullSizeSlider:EnableMouse(skullOn)
+            skullSizeSlider:SetAlpha(skullOn and 1.0 or 0.4)
+            skullSizeLabel:SetAlpha(skullOn and 1.0 or 0.5)
+            skullSizeValue:SetAlpha(skullOn and 1.0 or 0.4)
         end
         UpdateSliderEnabled()
 
@@ -442,6 +475,7 @@ local function RebuildSettingsMenuCheckboxes()
         skullCb:SetScript("OnClick", function(self)
             DetaurBar.Data.InitializeDB()
             settings.skullOnTargetEnabled = self:GetChecked() and true or false
+            UpdateSliderEnabled()
             if DetaurBar.UI.RefreshTargetSkull then
                 DetaurBar.UI.RefreshTargetSkull()
             end
@@ -453,6 +487,18 @@ local function RebuildSettingsMenuCheckboxes()
             if v ~= settings.nameplateScale then
                 settings.nameplateScale = v
                 UpdateSizeText()
+            end
+        end)
+
+        skullSizeSlider:SetScript("OnValueChanged", function(self, value)
+            DetaurBar.Data.InitializeDB()
+            local v = math.floor((value or 20) + 0.5)
+            if v ~= settings.skullIconSize then
+                settings.skullIconSize = v
+                UpdateSkullSizeText()
+                if DetaurBar.UI.RefreshTargetSkull then
+                    DetaurBar.UI.RefreshTargetSkull()
+                end
             end
         end)
 

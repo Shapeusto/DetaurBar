@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08 - Settings > Various: skull size slider
+
+### Added
+- Added a **Skull size** slider below "Skull on target" in Settings > Various. It adjusts the local target skull from 8 to 40 px, defaults to 20 px, and is enabled only when custom nameplates and the target skull are enabled. The value is persisted as `DetaurBarDB.settings.skullIconSize`.
+
 ## 2026-11-30 — Settings > Various: local skull on target
 
 ### Added
